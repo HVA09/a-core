@@ -1,5 +1,7 @@
 import { performance } from "node:perf_hooks";
-import { ModelGateway } from "../dist/src/gateway";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { ModelGateway } = require("../dist/src/gateway.js");
 
 const concurrency = Number(process.env.BENCH_CONCURRENCY ?? 8);
 const requests = Number(process.env.BENCH_REQUESTS ?? 250);
