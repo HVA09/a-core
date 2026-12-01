@@ -1,0 +1,92 @@
+import { performance } from "node:perf_hooks";
+import { ModelGateway } from "../dist/src/gateway";
+import type { GatewayRequest, ProviderAdapter } from "../dist/src/contracts";
+
+const concurrency = Number(process.env.BENCH_CONCURRENCY ?? 8);
+const requests = Number(process.env.BENCH_REQUESTS ?? 250);
+const simulatedLatencyMs = Number(process.env.BENCH_PROVIDER_LATENCY_MS ?? 2);
+
+if (!Number.isInteger(concurrency) || concurrency < 1 ||
+    !Number.isInteger(requests) || requests < 1 ||
+    !Number.isFinite(simulatedLatencyMs) || simulatedLatencyMs < 0) {
+  throw new Error("Invalid benchmark configuration");
+}
+
+const provider: ProviderAdapter = {
+  providerId: "synthetic-delay",
+  async generate(_input, signal) {
+    await new Promise<void>((resolve, reject) => {
+      if (signal.aborted) return reject(signal.reason);
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, simulatedLatencyMs);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) onAbort();
+    });
+    return { text: "synthetic-output" };
+  }
+};
+
+function makeRequest(index: number): GatewayRequest {
+  return {
+    version: "2026-12-01",
+    requestId: `bench-${index}`,
+    caller: { serviceId: "benchmark-runner", productId: "a-core-poc-benchmark" },
+    capability: "model.invoke",
+    grant: {
+      subject: "benchmark-runner",
+      capabilities: ["model.invoke"],
+      allowedModels: ["synthetic-model"],
+      expiresAt: Date.now() + 60_000
+    },
+    model: "synthetic-model",
+    input: { prompt: "synthetic benchmark input" },
+    constraints: { timeoutMs: 30_000, maxRetries: 0 }
+  };
+}
+
+function percentile(values: number[], p: number): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+}
+
+const gateway = new ModelGateway({ provider, maxConcurrency: concurrency, maxTimeoutMs: 30_000, maxRetries: 0 });
+const latencies: number[] = [];
+let completed = 0;
+const memoryBefore = process.memoryUsage().rss;
+const started = performance.now();
+
+await Promise.all(Array.from({ length: requests }, async (_, index) => {
+  const request = makeRequest(index);
+  const requestStarted = performance.now();
+  await gateway.invoke(request);
+  latencies.push(performance.now() - requestStarted);
+  completed++;
+}));
+
+const durationMs = performance.now() - started;
+const memoryAfter = process.memoryUsage().rss;
+const report = {
+  benchmark: "A Core mock gateway synthetic-delay benchmark",
+  warning: "Synthetic provider only. Not a real-provider, production-capacity, or deployment benchmark.",
+  configuration: { concurrency, requests, simulatedLatencyMs },
+  results: {
+    completed,
+    durationMs: Number(durationMs.toFixed(2)),
+    throughputRequestsPerSecond: Number((completed / (durationMs / 1000)).toFixed(2)),
+    latencyMs: {
+      p50: Number(percentile(latencies, 0.50).toFixed(2)),
+      p95: Number(percentile(latencies, 0.95).toFixed(2)),
+      p99: Number(percentile(latencies, 0.99).toFixed(2)),
+      max: Number(Math.max(...latencies).toFixed(2))
+    },
+    rssDeltaBytes: memoryAfter - memoryBefore
+  }
+};
+
+process.stdout.write(JSON.stringify(report, null, 2) + "\n");
