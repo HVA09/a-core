@@ -6,31 +6,71 @@ import {
 } from "./contracts";
 import { authorize } from "./policy";
 
+interface Waiter {
+  signal: AbortSignal;
+  resolve: (release: () => void) => void;
+  reject: (error: unknown) => void;
+  onAbort: () => void;
+}
+
 class Semaphore {
   private active = 0;
+  private readonly queue: Waiter[] = [];
 
-  constructor(private readonly limit: number) {}
-
-  async acquire(signal: AbortSignal): Promise<() => void> {
-    while (this.active >= this.limit) {
-      if (signal.aborted) throw signal.reason;
-      await new Promise<void>((resolve, reject) => {
-        const poll = setTimeout(resolve, 5);
-        signal.addEventListener("abort", () => {
-          clearTimeout(poll);
-          reject(signal.reason);
-        }, { once: true });
-      });
+  constructor(private readonly limit: number) {
+    if (!Number.isInteger(limit) || limit < 1) {
+      throw new GatewayError("INVALID_REQUEST", "Concurrency limit must be a positive integer");
     }
-    if (signal.aborted) throw signal.reason;
-    this.active++;
+  }
+
+  acquire(signal: AbortSignal): Promise<() => void> {
+    if (signal.aborted) return Promise.reject(signal.reason);
+    if (this.active < this.limit && this.queue.length === 0) {
+      this.active++;
+      return Promise.resolve(this.createRelease());
+    }
+
+    return new Promise((resolve, reject) => {
+      const waiter: Waiter = {
+        signal,
+        resolve,
+        reject,
+        onAbort: () => {
+          const index = this.queue.indexOf(waiter);
+          if (index !== -1) this.queue.splice(index, 1);
+          signal.removeEventListener("abort", waiter.onAbort);
+          reject(signal.reason);
+          this.drain();
+        }
+      };
+      this.queue.push(waiter);
+      signal.addEventListener("abort", waiter.onAbort, { once: true });
+      // Close the race between the initial check and listener registration.
+      if (signal.aborted) waiter.onAbort();
+    });
+  }
+
+  private createRelease(): () => void {
     let released = false;
     return () => {
-      if (!released) {
-        released = true;
-        this.active--;
-      }
+      if (released) return;
+      released = true;
+      this.active--;
+      this.drain();
     };
+  }
+
+  private drain(): void {
+    while (this.active < this.limit && this.queue.length > 0) {
+      const waiter = this.queue.shift()!;
+      waiter.signal.removeEventListener("abort", waiter.onAbort);
+      if (waiter.signal.aborted) {
+        waiter.reject(waiter.signal.reason);
+        continue;
+      }
+      this.active++;
+      waiter.resolve(this.createRelease());
+    }
   }
 }
 
@@ -119,10 +159,10 @@ export class ModelGateway {
     if (
       !request ||
       request.version !== "2026-12-01" ||
-      !request.requestId ||
+      typeof request.requestId !== "string" || request.requestId.length === 0 ||
       !request.caller ||
-      !request.capability ||
-      !request.model ||
+      typeof request.capability !== "string" || request.capability.length === 0 ||
+      typeof request.model !== "string" || request.model.length === 0 ||
       typeof request.input?.prompt !== "string"
     ) {
       throw new GatewayError("INVALID_REQUEST", "Request does not match the gateway contract");
@@ -142,11 +182,16 @@ export class ModelGateway {
   private delay(ms: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
       if (signal.aborted) return reject(signal.reason);
-      const timer = setTimeout(resolve, ms);
-      signal.addEventListener("abort", () => {
+      const onAbort = () => {
         clearTimeout(timer);
         reject(signal.reason);
-      }, { once: true });
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) onAbort();
     });
   }
 }
