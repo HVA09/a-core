@@ -35,6 +35,16 @@ The PoC receives a caller identity and grant as input; it does **not** authentic
 - No real latency or throughput benchmark is claimed. Benchmarking requires a pinned environment, representative workloads, and repeated runs.
 - No production security review or independent penetration test has been performed.
 
+## Synthetic benchmark harness
+
+Run `npm run benchmark` to execute the deterministic synthetic-delay benchmark. It reports completed requests, throughput, p50/p95/p99/max latency, and process RSS delta. Configuration can be adjusted with:
+
+- `BENCH_CONCURRENCY` (default 8)
+- `BENCH_REQUESTS` (default 250)
+- `BENCH_PROVIDER_LATENCY_MS` (default 2)
+
+This harness validates measurement plumbing and provides repeatable local comparisons only. Its synthetic provider is not representative of network, model inference, provider rate limits, or production infrastructure. Do not use its output as a production capacity claim.
+
 ## Latest validation
 
 The CI result is commit-specific. Consult the [PoC workflow runs](https://github.com/HVA09/a-core/actions/workflows/poc-typescript.yml) for the latest result on this branch.
