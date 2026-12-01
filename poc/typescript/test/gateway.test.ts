@@ -218,3 +218,14 @@ test("does not retry a timed-out provider attempt", async () => {
   );
   assert.equal(calls, 1);
 });
+
+test("rejects a grant with a non-finite expiry", async () => {
+  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const req = request({ grant: {
+    subject: "a-chat-api", capabilities: ["model.invoke"], allowedModels: ["mock-small"],
+    expiresAt: Number.NaN
+  }});
+  await assert.rejects(gateway.invoke(req), (error: unknown) =>
+    error instanceof GatewayError && error.code === "POLICY_DENIED"
+  );
+});
