@@ -2,7 +2,8 @@ import {
   GatewayError,
   GatewayRequest,
   GatewayResponse,
-  ProviderAdapter
+  ProviderAdapter,
+  GatewayErrorCode
 } from "./contracts";
 import { authorize } from "./policy";
 import { GatewayTelemetry } from "./telemetry";
@@ -117,6 +118,8 @@ export class ModelGateway {
     let release: (() => void) | undefined;
     let attempts = 0;
     let outputCharacters = 0;
+    let outcome: "success" | "failure" = "failure";
+    let errorCode: GatewayErrorCode | "INTERNAL" | undefined;
     try {
       release = await this.semaphore.acquire(signal);
       const retries = Math.min(
@@ -135,6 +138,7 @@ export class ModelGateway {
             throw new GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response");
           }
           outputCharacters = result.text.length;
+          outcome = "success";
           return {
             requestId: request.requestId,
             model: request.model,
@@ -156,7 +160,12 @@ export class ModelGateway {
         }
       }
     } catch (error) {
-      if (signal.aborted) throw this.abortError(signal, callerSignal);
+      if (signal.aborted) {
+        const normalized = this.abortError(signal, callerSignal);
+        errorCode = normalized.code;
+        throw normalized;
+      }
+      errorCode = error instanceof GatewayError ? error.code : "INTERNAL";
       throw error;
     } finally {
       clearTimeout(timer);
@@ -166,14 +175,12 @@ export class ModelGateway {
         callerServiceId: request.caller.serviceId,
         productId: request.caller.productId,
         model: request.model,
-        outcome: outputCharacters >= 0 && attempts > 0 && outputCharacters >= 0
-          ? (outputCharacters >= 0 && !signal.aborted ? "success" : "failure")
-          : "failure",
+        outcome,
         durationMs: Math.max(0, Date.now() - startedAt),
         attempts,
         inputCharacters: request.input.prompt.length,
         outputCharacters,
-        errorCode: undefined
+        errorCode
       });
     }
   }
