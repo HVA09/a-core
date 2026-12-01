@@ -229,3 +229,45 @@ test("rejects a grant with a non-finite expiry", async () => {
     error instanceof GatewayError && error.code === "POLICY_DENIED"
   );
 });
+
+test("emits redacted metadata telemetry on successful invocation", async () => {
+  const events: Array<Record<string, unknown>> = [];
+  const gateway = new ModelGateway({
+    provider: new MockProvider(0, "safe-output"),
+    telemetry: { record: event => events.push(event as unknown as Record<string, unknown>) }
+  });
+  await gateway.invoke(request({ input: { prompt: "private prompt marker" } }));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].outcome, "success");
+  assert.equal(events[0].inputCharacters, 21);
+  assert.equal(events[0].outputCharacters, "safe-output:21".length);
+  assert.equal("prompt" in events[0], false);
+  assert.equal("grant" in events[0], false);
+  assert.equal(JSON.stringify(events[0]).includes("private prompt marker"), false);
+});
+
+test("telemetry sink failure does not fail a successful invocation", async () => {
+  const gateway = new ModelGateway({
+    provider: new MockProvider(0, "ok"),
+    telemetry: { record: () => { throw new Error("telemetry backend down"); } }
+  });
+  const response = await gateway.invoke(request());
+  assert.equal(response.output, "ok:5");
+});
+
+test("records normalized failure telemetry without raw provider error text", async () => {
+  const events: Array<Record<string, unknown>> = [];
+  const provider: ProviderAdapter = {
+    providerId: "failure-telemetry",
+    async generate() { throw new GatewayError("PROVIDER_UNAVAILABLE", "secret-bearing provider detail"); }
+  };
+  const gateway = new ModelGateway({
+    provider,
+    telemetry: { record: event => events.push(event as unknown as Record<string, unknown>) }
+  });
+  await assert.rejects(gateway.invoke(request()));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].outcome, "failure");
+  assert.equal(events[0].errorCode, "PROVIDER_UNAVAILABLE");
+  assert.equal(JSON.stringify(events[0]).includes("secret-bearing"), false);
+});
