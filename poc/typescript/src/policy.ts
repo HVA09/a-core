@@ -4,14 +4,18 @@ export function authorize(request: GatewayRequest, now = Date.now()): void {
   const { caller, grant } = request;
 
   if (
-    !caller?.serviceId ||
-    !caller?.productId ||
+    typeof caller?.serviceId !== "string" || caller.serviceId.length === 0 ||
+    typeof caller?.productId !== "string" || caller.productId.length === 0 ||
     !grant ||
     grant.subject !== caller.serviceId ||
     !Array.isArray(grant.capabilities) ||
-    !Array.isArray(grant.allowedModels)
+    !grant.capabilities.every(value => typeof value === "string" && value.length > 0) ||
+    !Array.isArray(grant.allowedModels) ||
+    !grant.allowedModels.every(value => typeof value === "string" && value.length > 0) ||
+    typeof grant.expiresAt !== "number" ||
+    !Number.isFinite(grant.expiresAt)
   ) {
-    throw new GatewayError("POLICY_DENIED", "Caller grant is missing or does not match the caller");
+    throw new GatewayError("POLICY_DENIED", "Caller grant is missing, malformed, or does not match the caller");
   }
 
   if (grant.expiresAt <= now) {
