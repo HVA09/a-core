@@ -55,7 +55,7 @@ function percentile(values, p) {
 }
 
 const gateway = new ModelGateway({ provider, maxConcurrency: concurrency, maxTimeoutMs: 30_000, maxRetries: 0 });
-const latencies: number[] = [];
+const latencies = [];
 let completed = 0;
 const memoryBefore = process.memoryUsage().rss;
 const started = performance.now();
