@@ -29,3 +29,10 @@ jobs:
       - name: Build and test
         working-directory: poc/typescript
         run: npm test
+      - name: Benchmark harness smoke test
+        working-directory: poc/typescript
+        env:
+          BENCH_CONCURRENCY: "4"
+          BENCH_REQUESTS: "40"
+          BENCH_PROVIDER_LATENCY_MS: "1"
+        run: npm run benchmark
