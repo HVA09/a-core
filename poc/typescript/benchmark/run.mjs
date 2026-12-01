@@ -11,7 +11,7 @@ if (!Number.isInteger(concurrency) || concurrency < 1 ||
   throw new Error("Invalid benchmark configuration");
 }
 
-const provider: ProviderAdapter = {
+const provider = {
   providerId: "synthetic-delay",
   async generate(_input, signal) {
     await new Promise<void>((resolve, reject) => {
@@ -31,7 +31,7 @@ const provider: ProviderAdapter = {
   }
 };
 
-function makeRequest(index: number): GatewayRequest {
+function makeRequest(index) {
   return {
     version: "2026-12-01",
     requestId: `bench-${index}`,
