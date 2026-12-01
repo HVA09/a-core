@@ -1,0 +1,33 @@
+name: TypeScript Mock Gateway PoC
+
+on:
+  pull_request:
+    paths:
+      - "poc/typescript/**"
+      - ".github/workflows/poc-typescript.yml"
+  push:
+    branches:
+      - "feat/mock-model-gateway-poc"
+    paths:
+      - "poc/typescript/**"
+      - ".github/workflows/poc-typescript.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: poc/typescript/package-lock.json
+      - name: Install dependencies
+        working-directory: poc/typescript
+        run: npm install --no-audit --no-fund
+      - name: Build and test
+        working-directory: poc/typescript
+        run: npm test
