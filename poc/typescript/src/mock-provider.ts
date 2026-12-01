@@ -8,11 +8,16 @@ export class MockProvider implements ProviderAdapter {
   async generate(request: ProviderRequest, signal: AbortSignal): Promise<{ text: string }> {
     await new Promise<void>((resolve, reject) => {
       if (signal.aborted) return reject(signal.reason);
-      const timer = setTimeout(resolve, this.latencyMs);
-      signal.addEventListener("abort", () => {
+      const onAbort = () => {
         clearTimeout(timer);
         reject(signal.reason);
-      }, { once: true });
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, this.latencyMs);
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) onAbort();
     });
 
     return { text: this.response + ":" + request.prompt.length };
