@@ -49,7 +49,7 @@ function makeRequest(index) {
   };
 }
 
-function percentile(values: number[], p: number): number {
+function percentile(values, p) {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
 }
