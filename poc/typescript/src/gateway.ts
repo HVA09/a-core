@@ -5,6 +5,7 @@ import {
   ProviderAdapter
 } from "./contracts";
 import { authorize } from "./policy";
+import { GatewayTelemetry } from "./telemetry";
 
 interface Waiter {
   signal: AbortSignal;
@@ -45,7 +46,6 @@ class Semaphore {
       };
       this.queue.push(waiter);
       signal.addEventListener("abort", waiter.onAbort, { once: true });
-      // Close the race between the initial check and listener registration.
       if (signal.aborted) waiter.onAbort();
     });
   }
@@ -76,6 +76,7 @@ class Semaphore {
 
 export interface GatewayOptions {
   provider: ProviderAdapter;
+  telemetry?: GatewayTelemetry;
   maxConcurrency?: number;
   maxTimeoutMs?: number;
   maxRetries?: number;
@@ -99,6 +100,7 @@ export class ModelGateway {
     this.validate(request);
     authorize(request);
 
+    const startedAt = Date.now();
     const timeoutMs = Math.min(
       Math.max(1, request.constraints?.timeoutMs ?? this.maxTimeoutMs),
       this.maxTimeoutMs
@@ -113,6 +115,8 @@ export class ModelGateway {
       : controller.signal;
 
     let release: (() => void) | undefined;
+    let attempts = 0;
+    let outputCharacters = 0;
     try {
       release = await this.semaphore.acquire(signal);
       const retries = Math.min(
@@ -121,18 +125,23 @@ export class ModelGateway {
       );
 
       for (let attempt = 0; ; attempt++) {
+        attempts++;
         try {
           const result = await this.options.provider.generate(
             { model: request.model, prompt: request.input.prompt },
             signal
           );
+          if (!result || typeof result.text !== "string") {
+            throw new GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response");
+          }
+          outputCharacters = result.text.length;
           return {
             requestId: request.requestId,
             model: request.model,
             output: result.text,
             usage: {
               inputCharacters: request.input.prompt.length,
-              outputCharacters: result.text.length
+              outputCharacters
             }
           };
         } catch (error) {
@@ -152,6 +161,33 @@ export class ModelGateway {
     } finally {
       clearTimeout(timer);
       release?.();
+      this.recordTelemetry({
+        requestId: request.requestId,
+        callerServiceId: request.caller.serviceId,
+        productId: request.caller.productId,
+        model: request.model,
+        outcome: outputCharacters >= 0 && attempts > 0 && outputCharacters >= 0
+          ? (outputCharacters >= 0 && !signal.aborted ? "success" : "failure")
+          : "failure",
+        durationMs: Math.max(0, Date.now() - startedAt),
+        attempts,
+        inputCharacters: request.input.prompt.length,
+        outputCharacters,
+        errorCode: undefined
+      });
+    }
+  }
+
+  private recordTelemetry(event: Omit<import("./telemetry").GatewayTelemetryEvent, "event" | "providerId">): void {
+    if (!this.options.telemetry) return;
+    try {
+      this.options.telemetry.record({
+        event: "gateway.invocation.completed",
+        providerId: this.options.provider.providerId,
+        ...event
+      });
+    } catch {
+      // Telemetry must never change invocation behavior.
     }
   }
 
