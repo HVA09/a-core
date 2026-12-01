@@ -1,0 +1,14 @@
+{
+  "name": "a-core-model-gateway-poc",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mock-only A Core Model Gateway proof of concept",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
