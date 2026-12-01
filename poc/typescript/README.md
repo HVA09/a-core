@@ -14,13 +14,14 @@ npm test
 
 ## Demonstrated behavior
 
-- Versioned request shape and normalized response.
+- Versioned request/response contracts and normalized gateway errors.
 - Fail-closed caller grant checks for subject binding, finite expiry, capability, and model allowlist.
 - Mock provider adapter boundary.
-- Bounded deadline, caller cancellation, retry ceiling, and queued cancellation-safe concurrency admission.
-- Stable gateway error codes.
+- Bounded deadlines, caller cancellation, retry ceiling, and queued cancellation-safe concurrency admission.
 - Request-input isolation under concurrent invocation.
-- Contract-oriented tests using Node's built-in test runner.
+- Optional metadata-only telemetry interface; prompts, completions, grants, credentials, and raw exception messages are excluded.
+- Telemetry sink failures do not affect invocation outcomes.
+- Node test-runner acceptance tests for policy, malformed contracts, cancellation, timeout, retries, concurrency, isolation, and telemetry redaction.
 
 ## Security boundary
 
@@ -28,19 +29,15 @@ The PoC receives a caller identity and grant as input; it does **not** authentic
 
 ## Known PoC limitations
 
-- No HTTP server, provider SDK, database, prompt persistence, telemetry exporter, or deployment configuration is included.
+- Telemetry is an in-process interface only; there is no exporter, durable queue, metrics backend, or trace propagation.
+- No HTTP server, provider SDK, database, prompt persistence, or deployment configuration is included.
 - Retry classification is represented by typed mock errors only.
 - No real latency or throughput benchmark is claimed. Benchmarking requires a pinned environment, representative workloads, and repeated runs.
 - No production security review or independent penetration test has been performed.
 
-## Latest CI validation
+## Latest validation
 
-The GitHub Actions run associated with the expanded concurrency and cancellation test suite completed successfully:
-- Run: [46694037481](https://github.com/HVA09/a-core/actions/runs/46694037481)
-- Commit: `6bf794a08f1b201514319d4af23d6c5167dac617`
-- Result: build and test job succeeded.
-
-The suite currently contains 15 tests. CI results apply only to the exact commit shown above; later changes require a new successful run.
+The CI result is commit-specific. Consult the [PoC workflow runs](https://github.com/HVA09/a-core/actions/workflows/poc-typescript.yml) for the latest result on this branch.
 
 ## Acceptance and production gate
 
