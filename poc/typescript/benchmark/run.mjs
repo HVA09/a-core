@@ -1,6 +1,5 @@
 import { performance } from "node:perf_hooks";
 import { ModelGateway } from "../dist/src/gateway";
-import type { GatewayRequest, ProviderAdapter } from "../dist/src/contracts";
 
 const concurrency = Number(process.env.BENCH_CONCURRENCY ?? 8);
 const requests = Number(process.env.BENCH_REQUESTS ?? 250);
