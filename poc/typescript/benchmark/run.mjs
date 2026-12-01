@@ -14,7 +14,7 @@ if (!Number.isInteger(concurrency) || concurrency < 1 ||
 const provider = {
   providerId: "synthetic-delay",
   async generate(_input, signal) {
-    await new Promise<void>((resolve, reject) => {
+    await new Promise((resolve, reject) => {
       if (signal.aborted) return reject(signal.reason);
       const timer = setTimeout(() => {
         signal.removeEventListener("abort", onAbort);
