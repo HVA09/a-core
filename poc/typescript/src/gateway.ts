@@ -224,13 +224,15 @@ export class ModelGateway {
       };
 
       if (signal.aborted) {
+        onProviderSettled();
         onAbort();
         return;
       }
       signal.addEventListener("abort", onAbort, { once: true });
-      const providerPromise = Promise.resolve().then(() =>
-        this.options.provider.generate(input, signal)
-      );
+      const providerPromise = Promise.resolve().then(() => {
+        if (signal.aborted) throw signal.reason;
+        return this.options.provider.generate(input, signal);
+      });
       providerPromise.then(
         result => {
           onProviderSettled();
