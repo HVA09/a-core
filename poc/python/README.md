@@ -33,4 +33,4 @@ The PoC trusts caller and grant values supplied to the gateway; it does not auth
 - No model-quality or cost evaluation is performed.
 - This parity spike is not production-ready and does not modify A chat or product-owned identity, permissions, conversations, files, projects, or memory.
 
-CodeQL source analysis is configured for pull requests targeting the A Core bootstrap branch and main; check the PR's CodeQL results for actual findings.
+CodeQL source analysis is enabled for pull requests targeting the A Core bootstrap branch and main; check the PR's CodeQL results for actual findings.
