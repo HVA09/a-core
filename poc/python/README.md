@@ -19,6 +19,8 @@ python evaluation/run.py
 - Fail-closed subject, capability, expiry, and model allowlist checks.
 - Static model catalog with enabled-state and provider mapping enforcement.
 - Async provider adapter boundary, bounded concurrency, deadline, cancellation propagation, and retry ceiling.
+- Optional metadata-only telemetry parity with TypeScript: request/caller/model/provider identifiers, outcome, duration, attempts, character counts, and normalized error code only.
+- Telemetry sink failures are isolated from invocation outcomes; prompts, completions, grants, credentials, and raw provider exception text are excluded.
 - Seven shared evaluation scenarios matching the TypeScript PoC.
 - Machine-readable JSON report with pass rate and observed p50/p95/max latency; cost is null because no provider pricing is configured.
 
