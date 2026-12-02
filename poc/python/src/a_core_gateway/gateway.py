@@ -20,7 +20,17 @@ class ModelGateway:
         max_timeout_ms: int = 10_000,
         max_retries: int = 1,
     ) -> None:
-        if max_concurrency < 1 or max_timeout_ms < 1 or max_retries < 0:
+        if (
+            not isinstance(max_concurrency, int)
+            or isinstance(max_concurrency, bool)
+            or max_concurrency < 1
+            or not isinstance(max_timeout_ms, int)
+            or isinstance(max_timeout_ms, bool)
+            or max_timeout_ms < 1
+            or not isinstance(max_retries, int)
+            or isinstance(max_retries, bool)
+            or max_retries < 0
+        ):
             raise GatewayError("INVALID_REQUEST", "Gateway limits are invalid")
         self._provider = provider
         self._catalog = catalog
