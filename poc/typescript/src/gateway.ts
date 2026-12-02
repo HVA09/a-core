@@ -7,6 +7,7 @@ import {
 } from "./contracts";
 import { authorize } from "./policy";
 import { GatewayTelemetry } from "./telemetry";
+import { ModelCatalog } from "./model-catalog";
 
 interface Waiter {
   signal: AbortSignal;
@@ -77,6 +78,7 @@ class Semaphore {
 
 export interface GatewayOptions {
   provider: ProviderAdapter;
+  catalog?: ModelCatalog;
   telemetry?: GatewayTelemetry;
   maxConcurrency?: number;
   maxTimeoutMs?: number;
@@ -100,6 +102,7 @@ export class ModelGateway {
   async invoke(request: GatewayRequest, callerSignal?: AbortSignal): Promise<GatewayResponse> {
     this.validate(request);
     authorize(request);
+    this.validateCatalog(request.model);
 
     const startedAt = Date.now();
     const timeoutMs = Math.min(
@@ -182,6 +185,16 @@ export class ModelGateway {
         outputCharacters,
         errorCode
       });
+    }
+  }
+
+  private validateCatalog(modelId: string): void {
+    // The optional catalog preserves the isolated PoC's pre-catalog test path.
+    // Production integrations must always inject an authoritative catalog.
+    if (!this.options.catalog) return;
+    const entry = this.options.catalog.resolve(modelId);
+    if (!entry || !entry.enabled || entry.providerId !== this.options.provider.providerId) {
+      throw new GatewayError("POLICY_DENIED", "Model is unavailable for the configured provider");
     }
   }
 
