@@ -244,7 +244,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
         gateway = make_gateway(provider=MockProvider(0, "ok"), telemetry=BrokenSink())
         response = await gateway.invoke(make_request())
-        self.assertEqual(response.output, "mock:5")
+        self.assertEqual(response.output, "ok:5")
 
     async def test_failure_telemetry_uses_normalized_code_not_raw_provider_error(self):
         events = []
