@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import time
 
-from .contracts import GatewayError, Request
+from .contracts import Caller, GatewayError, Grant, Request
 
 
 CONTRACT_VERSION = "2026-12-01"
@@ -15,6 +15,8 @@ def validate_request(request: Request) -> None:
     if (
         request.version != CONTRACT_VERSION
         or not request.request_id
+        or not isinstance(request.caller, Caller)
+        or not isinstance(request.grant, Grant)
         or not request.caller.service_id
         or not request.caller.product_id
         or not request.capability
