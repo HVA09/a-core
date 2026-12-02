@@ -199,3 +199,50 @@ class CatalogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    async def test_cancels_multiple_queued_requests_under_concurrent_load(self):
+        both_started = asyncio.Event()
+        release_active = asyncio.Event()
+
+        class BlockingProvider:
+            provider_id = "cancellation-load"
+
+            def __init__(self):
+                self.calls = 0
+                self.active = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                self.active += 1
+                if self.active == 2:
+                    both_started.set()
+                try:
+                    await release_active.wait()
+                    return "ok"
+                finally:
+                    self.active -= 1
+
+        provider = BlockingProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, "cancellation-load")],
+            max_concurrency=2,
+        )
+        first = asyncio.create_task(gateway.invoke(make_request(request_id="load-first")))
+        second = asyncio.create_task(gateway.invoke(make_request(request_id="load-second")))
+        await asyncio.wait_for(both_started.wait(), timeout=1)
+
+        cancelled = [
+            asyncio.create_task(gateway.invoke(make_request(request_id=f"load-cancel-{index}")))
+            for index in range(3)
+        ]
+        survivor = asyncio.create_task(gateway.invoke(make_request(request_id="load-survivor")))
+        for task in cancelled:
+            task.cancel()
+
+        results = await asyncio.gather(*cancelled, return_exceptions=True)
+        self.assertTrue(all(isinstance(result, asyncio.CancelledError) for result in results))
+        release_active.set()
+        await asyncio.gather(first, second, survivor)
+        self.assertEqual(provider.calls, 3)
+        self.assertEqual(provider.active, 0)
