@@ -149,3 +149,10 @@ The TypeScript spike has a broader acceptance suite at this stage; test counts a
 5. Reassess maintainability, packaging, startup, and operational complexity before writing a superseding ADR.
 
 **Current decision: deferred.** TypeScript remains the initial API-facing hypothesis, not an approved choice. Python parity evidence is now available, but neither candidate is approved for production and no provider, database, or hosting platform is selected.
+
+
+### CI evidence links
+
+- TypeScript tests, evaluation, and benchmark: https://github.com/HVA09/a-core/actions/runs/46866166087
+- Python tests, evaluation, and benchmark: https://github.com/HVA09/a-core/actions/runs/46866169507
+- CodeQL source-analysis runs for the stacked PoCs: TypeScript https://github.com/HVA09/a-core/actions/runs/46866166016 and Python https://github.com/HVA09/a-core/actions/runs/46866169356. These scans were still running at the time this snapshot was written; do not treat them as completed until their final conclusions are checked.
