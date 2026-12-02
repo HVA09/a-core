@@ -5,7 +5,12 @@ export function authorize(request: GatewayRequest, now = Date.now()): void {
 
   if (
     typeof caller?.serviceId !== "string" || caller.serviceId.length === 0 ||
-    typeof caller?.productId !== "string" || caller.productId.length === 0 ||
+    typeof caller?.productId !== "string" || caller.productId.length === 0
+  ) {
+    throw new GatewayError("INVALID_REQUEST", "Caller identity is malformed");
+  }
+
+  if (
     !grant ||
     grant.subject !== caller.serviceId ||
     !Array.isArray(grant.capabilities) ||
