@@ -217,6 +217,26 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(hasattr(event, "grant"))
         self.assertNotIn("private prompt marker", repr(event))
 
+    async def test_caller_cancellation_emits_normalized_telemetry(self):
+        events = []
+
+        class Sink:
+            def record(self, event):
+                events.append(event)
+
+        gateway = make_gateway(
+            provider=MockProvider(latency_ms=100),
+            telemetry=Sink(),
+        )
+        task = asyncio.create_task(gateway.invoke(make_request()))
+        await asyncio.sleep(0.005)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].outcome, "failure")
+        self.assertEqual(events[0].error_code, "CANCELLED")
+
     async def test_telemetry_sink_failure_does_not_fail_invocation(self):
         class BrokenSink:
             def record(self, event):
