@@ -1,0 +1,75 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, chore/bootstrap-core]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ["javascript-typescript", "python"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect source files
+        id: detect
+        shell: bash
+        run: |
+          case "${{ matrix.language }}" in
+            python)
+              files="$(git ls-files '*.py')"
+              ;;
+            javascript-typescript)
+              files="$(git ls-files '*.js' '*.jsx' '*.ts' '*.tsx' '*.mjs' '*.cjs')"
+              ;;
+            *)
+              echo "Unsupported CodeQL language: ${{ matrix.language }}" >&2
+              exit 1
+              ;;
+          esac
+
+          if [ -n "$files" ]; then
+            echo "has_sources=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_sources=false" >> "$GITHUB_OUTPUT"
+            echo "No tracked source files for ${{ matrix.language }} yet; skipping analysis."
+          fi
+
+      - name: Initialize CodeQL
+        if: steps.detect.outputs.has_sources == 'true'
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+
+      - name: Perform CodeQL Analysis
+        if: steps.detect.outputs.has_sources == 'true'
+        uses: github/codeql-action/analyze@v4
+        with:
+          output: ${{ runner.temp }}/codeql-results
+          upload: never
+
+      - name: Preserve SARIF report
+        if: steps.detect.outputs.has_sources == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: ${{ runner.temp }}/codeql-results
+          if-no-files-found: error
+          retention-days: 14
