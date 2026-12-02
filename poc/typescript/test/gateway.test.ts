@@ -96,6 +96,20 @@ test("retries only classified transient provider errors and respects retry ceili
   assert.equal(calls, 2);
 });
 
+test("defaults to zero retries when request constraints are omitted", async () => {
+  let calls = 0;
+  const provider: ProviderAdapter = {
+    providerId: "default-retry-count",
+    async generate() {
+      calls++;
+      throw new GatewayError("PROVIDER_UNAVAILABLE", "transient", true);
+    }
+  };
+  const gateway = new ModelGateway({ provider, maxRetries: 2, retryDelayMs: 0 });
+  await assert.rejects(gateway.invoke(request({ constraints: undefined })));
+  assert.equal(calls, 1);
+});
+
 test("does not retry non-retryable provider errors", async () => {
   let calls = 0;
   const failing: ProviderAdapter = {
