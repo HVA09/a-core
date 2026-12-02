@@ -129,6 +129,8 @@ export class ModelGateway {
       : controller.signal;
 
     let release: (() => void) | undefined;
+    let providerInFlight = false;
+    let invocationFinished = false;
     let attempts = 0;
     let outputCharacters = 0;
     let outcome: "success" | "failure" = "failure";
@@ -143,9 +145,14 @@ export class ModelGateway {
       for (let attempt = 0; ; attempt++) {
         attempts++;
         try {
-          const result = await this.options.provider.generate(
+          providerInFlight = true;
+          const result = await this.generateWithAbort(
             { model: request.model, prompt: request.input.prompt },
-            signal
+            signal,
+            () => {
+              providerInFlight = false;
+              if (invocationFinished) release?.();
+            }
           );
           if (!result || typeof result.text !== "string") {
             throw new GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response");
@@ -182,7 +189,10 @@ export class ModelGateway {
       throw error;
     } finally {
       clearTimeout(timer);
-      release?.();
+      invocationFinished = true;
+      // Keep the concurrency slot until a non-cooperative adapter actually settles.
+      // This prevents timed-out work from escaping the gateway's concurrency bound.
+      if (!providerInFlight) release?.();
       this.recordTelemetry({
         requestId: request.requestId,
         callerServiceId: request.caller.serviceId,
@@ -196,6 +206,50 @@ export class ModelGateway {
         errorCode
       });
     }
+  }
+
+  private generateWithAbort(
+    input: { model: string; prompt: string },
+    signal: AbortSignal,
+    onProviderSettled: () => void
+  ): Promise<{ text: string }> {
+    return new Promise((resolve, reject) => {
+      let wrapperSettled = false;
+      const cleanup = () => signal.removeEventListener("abort", onAbort);
+      const onAbort = () => {
+        if (wrapperSettled) return;
+        wrapperSettled = true;
+        cleanup();
+        reject(signal.reason ?? new GatewayError("CANCELLED", "Request was cancelled"));
+      };
+
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener("abort", onAbort, { once: true });
+      const providerPromise = Promise.resolve().then(() =>
+        this.options.provider.generate(input, signal)
+      );
+      providerPromise.then(
+        result => {
+          onProviderSettled();
+          if (!wrapperSettled) {
+            wrapperSettled = true;
+            cleanup();
+            resolve(result);
+          }
+        },
+        error => {
+          onProviderSettled();
+          if (!wrapperSettled) {
+            wrapperSettled = true;
+            cleanup();
+            reject(error);
+          }
+        }
+      );
+    });
   }
 
   private validateCatalog(modelId: string): void {
