@@ -34,3 +34,11 @@ jobs:
           PYTHONPATH: src
           EVAL_PROVIDER_LATENCY_MS: "2"
         run: python evaluation/run.py
+      - name: Benchmark harness smoke test
+        working-directory: poc/python
+        env:
+          PYTHONPATH: src
+          BENCH_CONCURRENCY: "4"
+          BENCH_REQUESTS: "40"
+          BENCH_PROVIDER_LATENCY_MS: "1"
+        run: python benchmark/run.py
