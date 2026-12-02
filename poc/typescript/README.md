@@ -30,12 +30,12 @@ The PoC receives a caller identity and grant as input; it does **not** authentic
 ## Known PoC limitations
 
 - Telemetry is an in-process interface only; there is no exporter, durable queue, metrics backend, or trace propagation.
-- No HTTP server, provider SDK, database, prompt persistence, or deployment configuration is included.
+- No HTTP server, provider SDK, database, prompt persistence, or deployment configuration is included. The in-memory model catalog is optional only for compatibility with earlier PoC tests; production integrations must require an authoritative catalog.
 - Retry classification is represented by typed mock errors only.
 - No real latency or throughput benchmark is claimed. Benchmarking requires a pinned environment, representative workloads, and repeated runs.
 - No production security review or independent penetration test has been performed.
 
-## Synthetic benchmark harness
+## Gateway evaluation harness\n\nRun `npm run evaluate` to execute deterministic evaluation vectors for authorized invocation, capability denial, expired grants, unknown/disabled models, provider mapping mismatch, and malformed requests. The harness emits a JSON report with pass rate and p50/p95/max observed latency. Provider cost is reported as `null` because no real provider or pricing table is configured. This is a functional mock evaluation, not a model-quality evaluation or production performance claim.\n\n## Synthetic benchmark harness
 
 Run `npm run benchmark` to execute the deterministic synthetic-delay benchmark. It reports completed requests, throughput, p50/p95/p99/max latency, and process RSS delta. Configuration can be adjusted with:
 
@@ -47,7 +47,7 @@ This harness validates measurement plumbing and provides repeatable local compar
 
 ## Latest validation
 
-The CI result is commit-specific. Consult the [PoC workflow runs](https://github.com/HVA09/a-core/actions/workflows/poc-typescript.yml) for the latest result on this branch.
+The CI workflow runs the type-safe acceptance tests, evaluation harness, and synthetic benchmark smoke test. The CI result is commit-specific. Consult the [PoC workflow runs](https://github.com/HVA09/a-core/actions/workflows/poc-typescript.yml) for the latest result on this branch.
 
 ## Acceptance and production gate
 
