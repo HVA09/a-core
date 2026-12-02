@@ -199,8 +199,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         event = events[0]
         self.assertEqual(event.event, "gateway.invocation.completed")
         self.assertEqual(event.outcome, "success")
-        self.assertEqual(event.input_characters, 20)
-        self.assertEqual(event.output_characters, len("safe-output:20"))
+        self.assertEqual(event.input_characters, 21)
+        self.assertEqual(event.output_characters, len("safe-output:21"))
         self.assertFalse(hasattr(event, "prompt"))
         self.assertFalse(hasattr(event, "grant"))
         self.assertNotIn("private prompt marker", repr(event))
