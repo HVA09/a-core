@@ -37,3 +37,7 @@ The PoC trusts caller and grant values supplied to the gateway; it does not auth
 - This parity spike is not production-ready and does not modify A chat or product-owned identity, permissions, conversations, files, projects, or memory.
 
 CodeQL source analysis is enabled for pull requests targeting the A Core bootstrap branch and main; check the PR's CodeQL results for actual findings.
+
+## Continuous integration
+
+GitHub Actions runs the unit tests, seven evaluation scenarios, and benchmark smoke test on Python source changes. The workflow detects tracked Python source in a step and safely skips test execution when the source tree is not present.
