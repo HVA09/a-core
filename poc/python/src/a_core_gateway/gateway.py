@@ -19,6 +19,7 @@ class ModelGateway:
         max_concurrency: int = 4,
         max_timeout_ms: int = 10_000,
         max_retries: int = 1,
+        retry_delay_ms: int = 20,
     ) -> None:
         if (
             not isinstance(max_concurrency, int)
@@ -30,6 +31,9 @@ class ModelGateway:
             or not isinstance(max_retries, int)
             or isinstance(max_retries, bool)
             or max_retries < 0
+            or not isinstance(retry_delay_ms, int)
+            or isinstance(retry_delay_ms, bool)
+            or retry_delay_ms < 0
         ):
             raise GatewayError("INVALID_REQUEST", "Gateway limits are invalid")
         self._provider = provider
@@ -38,6 +42,7 @@ class ModelGateway:
         self._semaphore = asyncio.Semaphore(max_concurrency)
         self._max_timeout_ms = max_timeout_ms
         self._max_retries = max_retries
+        self._retry_delay_ms = retry_delay_ms
 
     async def invoke(self, request: Request) -> Response:
         validate_request(request)
@@ -74,7 +79,7 @@ class ModelGateway:
                         except GatewayError as error:
                             if not error.retryable or attempt >= retries:
                                 raise
-                            await asyncio.sleep(min(0.02 * (2**attempt), 0.5))
+                            await asyncio.sleep((self._retry_delay_ms / 1000) * (2**attempt))
         except TimeoutError as error:
             error_code = "TIMEOUT"
             raise GatewayError("TIMEOUT", "Gateway deadline exceeded") from error
