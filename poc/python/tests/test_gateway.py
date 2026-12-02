@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+import asyncio
+import time
+import unittest
+
+from a_core_gateway import (
+    Caller,
+    GatewayError,
+    Grant,
+    ModelEntry,
+    ModelGateway,
+    MockProvider,
+    Request,
+    StaticModelCatalog,
+)
+
+
+MODEL = "mock-small"
+
+
+def make_request(**overrides) -> Request:
+    values = {
+        "version": "2026-12-01",
+        "request_id": "python-test-1",
+        "caller": Caller("a-chat-api", "a-chat"),
+        "capability": "model.invoke",
+        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), time.time() + 60),
+        "model": MODEL,
+        "prompt": "hello",
+        "timeout_ms": 500,
+        "max_retries": 0,
+    }
+    values.update(overrides)
+    return Request(**values)
+
+
+def make_gateway(provider=None, entries=None, **limits) -> ModelGateway:
+    provider = provider or MockProvider()
+    entries = entries if entries is not None else [ModelEntry(MODEL, provider.provider_id)]
+    return ModelGateway(provider, StaticModelCatalog(entries), **limits)
+
+
+class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_successful_mock_invocation(self):
+        response = await make_gateway().invoke(make_request())
+        self.assertEqual(response.output, "mock:5")
+        self.assertEqual(response.input_characters, 5)
+
+    async def test_denies_missing_capability(self):
+        grant = Grant("a-chat-api", (), (MODEL,), time.time() + 60)
+        with self.assertRaisesRegex(GatewayError, "does not authorize"):
+            await make_gateway().invoke(make_request(grant=grant))
+
+    async def test_denies_expired_grant(self):
+        grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), time.time() - 1)
+        with self.assertRaises(GatewayError) as caught:
+            await make_gateway().invoke(make_request(grant=grant))
+        self.assertEqual(caught.exception.code, "POLICY_DENIED")
+
+    async def test_denies_unknown_model(self):
+        model = "unknown"
+        grant = Grant("a-chat-api", ("model.invoke",), (model,), time.time() + 60)
+        with self.assertRaises(GatewayError) as caught:
+            await make_gateway().invoke(make_request(model=model, grant=grant))
+        self.assertEqual(caught.exception.code, "POLICY_DENIED")
+
+    async def test_denies_disabled_model(self):
+        entries = [ModelEntry(MODEL, "mock", enabled=False)]
+        with self.assertRaises(GatewayError) as caught:
+            await make_gateway(entries=entries).invoke(make_request())
+        self.assertEqual(caught.exception.code, "POLICY_DENIED")
+
+    async def test_denies_provider_mapping_mismatch(self):
+        entries = [ModelEntry(MODEL, "different-provider")]
+        with self.assertRaises(GatewayError) as caught:
+            await make_gateway(entries=entries).invoke(make_request())
+        self.assertEqual(caught.exception.code, "POLICY_DENIED")
+
+    async def test_rejects_malformed_request(self):
+        with self.assertRaises(GatewayError) as caught:
+            await make_gateway().invoke(make_request(prompt=42))
+        self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
+    async def test_enforces_gateway_deadline(self):
+        gateway = make_gateway(provider=MockProvider(latency_ms=80))
+        with self.assertRaises(GatewayError) as caught:
+            await gateway.invoke(make_request(timeout_ms=5))
+        self.assertEqual(caught.exception.code, "TIMEOUT")
+
+    async def test_retries_only_retryable_provider_errors(self):
+        class FlakyProvider:
+            provider_id = "flaky"
+
+            def __init__(self):
+                self.calls = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                if self.calls == 1:
+                    raise GatewayError("PROVIDER_UNAVAILABLE", "temporary", retryable=True)
+                return "recovered"
+
+        provider = FlakyProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, "flaky")],
+            max_retries=1,
+        )
+        response = await gateway.invoke(make_request(max_retries=1))
+        self.assertEqual(response.output, "recovered")
+        self.assertEqual(provider.calls, 2)
+
+    async def test_enforces_concurrency_limit(self):
+        class CountingProvider:
+            provider_id = "counting"
+
+            def __init__(self):
+                self.active = 0
+                self.peak = 0
+
+            async def generate(self, model, prompt):
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+                try:
+                    await asyncio.sleep(0.015)
+                    return "ok"
+                finally:
+                    self.active -= 1
+
+        provider = CountingProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, "counting")],
+            max_concurrency=2,
+        )
+        await asyncio.gather(*[
+            gateway.invoke(make_request(request_id=f"parallel-{index}"))
+            for index in range(6)
+        ])
+        self.assertEqual(provider.peak, 2)
+
+    async def test_caller_cancellation_propagates(self):
+        gateway = make_gateway(provider=MockProvider(latency_ms=100))
+        task = asyncio.create_task(gateway.invoke(make_request()))
+        await asyncio.sleep(0.005)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+
+
+class CatalogTests(unittest.TestCase):
+    def test_rejects_duplicate_model_ids(self):
+        with self.assertRaises(GatewayError):
+            StaticModelCatalog([
+                ModelEntry("duplicate", "mock"),
+                ModelEntry("duplicate", "mock"),
+            ])
+
+    def test_rejects_malformed_entries(self):
+        with self.assertRaises(GatewayError):
+            StaticModelCatalog([ModelEntry(" ", "mock")])
+
+
+if __name__ == "__main__":
+    unittest.main()
