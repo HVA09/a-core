@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { ModelGateway } = require("../dist/src/gateway.js");
+const { StaticModelCatalog } = require("../dist/src/model-catalog.js");
 
 const concurrency = Number(process.env.BENCH_CONCURRENCY ?? 8);
 const requests = Number(process.env.BENCH_REQUESTS ?? 250);
@@ -56,7 +57,12 @@ function percentile(values, p) {
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
 }
 
-const gateway = new ModelGateway({ provider, maxConcurrency: concurrency, maxTimeoutMs: 30_000, maxRetries: 0 });
+const catalog = new StaticModelCatalog([{
+  modelId: "synthetic-model",
+  providerId: provider.providerId,
+  enabled: true
+}]);
+const gateway = new ModelGateway({ provider, catalog, maxConcurrency: concurrency, maxTimeoutMs: 30_000, maxRetries: 0 });
 const latencies = [];
 let completed = 0;
 const memoryBefore = process.memoryUsage().rss;
