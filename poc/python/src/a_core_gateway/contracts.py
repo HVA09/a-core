@@ -1,11 +1,37 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
+
+
+GatewayErrorCode = Literal[
+    "INVALID_REQUEST",
+    "POLICY_DENIED",
+    "TIMEOUT",
+    "CANCELLED",
+    "PROVIDER_UNAVAILABLE",
+    "CONCURRENCY_LIMIT",
+]
+
+GATEWAY_ERROR_CODES = frozenset({
+    "INVALID_REQUEST",
+    "POLICY_DENIED",
+    "TIMEOUT",
+    "CANCELLED",
+    "PROVIDER_UNAVAILABLE",
+    "CONCURRENCY_LIMIT",
+})
 
 
 class GatewayError(Exception):
-    def __init__(self, code: str, message: str, retryable: bool = False) -> None:
+    def __init__(
+        self,
+        code: GatewayErrorCode,
+        message: str,
+        retryable: bool = False,
+    ) -> None:
+        if code not in GATEWAY_ERROR_CODES:
+            raise ValueError("Gateway error code is not part of the public contract")
         super().__init__(message)
         self.code = code
         self.retryable = retryable
