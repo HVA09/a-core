@@ -21,7 +21,7 @@ class Semaphore {
   private readonly queue: Waiter[] = [];
 
   constructor(private readonly limit: number) {
-    if (!Number.isInteger(limit) || limit < 1) {
+    if (!Number.isSafeInteger(limit) || limit < 1) {
       throw new GatewayError("INVALID_REQUEST", "Concurrency limit must be a positive integer");
     }
   }
@@ -93,10 +93,20 @@ export class ModelGateway {
   private readonly retryDelayMs: number;
 
   constructor(private readonly options: GatewayOptions) {
+    const maxTimeoutMs = options.maxTimeoutMs ?? 10_000;
+    const maxRetries = options.maxRetries ?? 1;
+    const retryDelayMs = options.retryDelayMs ?? 20;
+    if (
+      !Number.isSafeInteger(maxTimeoutMs) || maxTimeoutMs < 1 ||
+      !Number.isSafeInteger(maxRetries) || maxRetries < 0 ||
+      !Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0
+    ) {
+      throw new GatewayError("INVALID_REQUEST", "Gateway timeout, retry, or delay limits are invalid");
+    }
     this.semaphore = new Semaphore(options.maxConcurrency ?? 4);
-    this.maxTimeoutMs = options.maxTimeoutMs ?? 10_000;
-    this.maxRetries = options.maxRetries ?? 1;
-    this.retryDelayMs = options.retryDelayMs ?? 20;
+    this.maxTimeoutMs = maxTimeoutMs;
+    this.maxRetries = maxRetries;
+    this.retryDelayMs = retryDelayMs;
   }
 
   async invoke(request: GatewayRequest, callerSignal?: AbortSignal): Promise<GatewayResponse> {
@@ -106,7 +116,7 @@ export class ModelGateway {
 
     const startedAt = Date.now();
     const timeoutMs = Math.min(
-      Math.max(1, request.constraints?.timeoutMs ?? this.maxTimeoutMs),
+      Math.max(1, request.constraints?.timeoutMs ?? 1_000),
       this.maxTimeoutMs
     );
     const controller = new AbortController();
@@ -126,7 +136,7 @@ export class ModelGateway {
     try {
       release = await this.semaphore.acquire(signal);
       const retries = Math.min(
-        Math.max(0, request.constraints?.maxRetries ?? this.maxRetries),
+        Math.max(0, request.constraints?.maxRetries ?? 0),
         this.maxRetries
       );
 
@@ -219,7 +229,16 @@ export class ModelGateway {
       !request.caller ||
       typeof request.capability !== "string" || request.capability.length === 0 ||
       typeof request.model !== "string" || request.model.length === 0 ||
-      typeof request.input?.prompt !== "string"
+      typeof request.input?.prompt !== "string" ||
+      (request.constraints !== undefined && (
+        !request.constraints ||
+        typeof request.constraints !== "object" ||
+        Array.isArray(request.constraints) ||
+        (request.constraints.timeoutMs !== undefined &&
+          (!Number.isSafeInteger(request.constraints.timeoutMs) || request.constraints.timeoutMs < 1)) ||
+        (request.constraints.maxRetries !== undefined &&
+          (!Number.isSafeInteger(request.constraints.maxRetries) || request.constraints.maxRetries < 0))
+      ))
     ) {
       throw new GatewayError("INVALID_REQUEST", "Request does not match the gateway contract");
     }
