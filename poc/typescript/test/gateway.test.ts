@@ -150,6 +150,48 @@ test("cancels a queued request without consuming a concurrency slot", async () =
   assert.equal(calls, 1);
 });
 
+test("rejects non-finite and invalid request constraint values", async () => {
+  let calls = 0;
+  const provider: ProviderAdapter = {
+    providerId: "invalid-constraints",
+    async generate() { calls++; return { text: "unexpected" }; }
+  };
+  const gateway = new ModelGateway({ provider });
+  const malformed = [
+    { timeoutMs: Number.NaN, maxRetries: 0 },
+    { timeoutMs: 500, maxRetries: Number.POSITIVE_INFINITY },
+    { timeoutMs: 0, maxRetries: 0 },
+    { timeoutMs: 500, maxRetries: -1 },
+    null,
+    []
+  ];
+  for (const constraints of malformed) {
+    await assert.rejects(
+      gateway.invoke(request({ constraints: constraints as unknown as GatewayRequest["constraints"] })),
+      (error: unknown) => error instanceof GatewayError && error.code === "INVALID_REQUEST"
+    );
+  }
+  assert.equal(calls, 0);
+});
+
+test("rejects invalid gateway retry and timeout configuration", async () => {
+  const provider = new MockProvider();
+  const invalidOptions = [
+    { maxRetries: Number.NaN },
+    { maxRetries: -1 },
+    { maxTimeoutMs: Number.POSITIVE_INFINITY },
+    { maxTimeoutMs: 0 },
+    { retryDelayMs: Number.NaN },
+    { retryDelayMs: -1 }
+  ];
+  for (const options of invalidOptions) {
+    assert.throws(
+      () => new ModelGateway({ provider, ...options }),
+      (error: unknown) => error instanceof GatewayError && error.code === "INVALID_REQUEST"
+    );
+  }
+});
+
 test("rejects malformed request contracts before provider invocation", async () => {
   let calls = 0;
   const provider: ProviderAdapter = {
