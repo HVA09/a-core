@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GatewayError, GatewayRequest, ProviderAdapter } from "../src/contracts";
 import { ModelGateway } from "../src/gateway";
+import type { GatewayOptions } from "../src/gateway";
+import { StaticModelCatalog } from "../src/model-catalog";
 import { MockProvider } from "../src/mock-provider";
 
 function request(overrides: Partial<GatewayRequest> = {}): GatewayRequest {
@@ -25,8 +27,46 @@ function request(overrides: Partial<GatewayRequest> = {}): GatewayRequest {
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+function createGateway(
+  options: Omit<GatewayOptions, "catalog"> & { catalog?: GatewayOptions["catalog"] }
+): ModelGateway {
+  const catalog = options.catalog ?? new StaticModelCatalog([{
+    modelId: "mock-small",
+    providerId: options.provider.providerId,
+    enabled: true
+  }]);
+  return new ModelGateway({ ...options, catalog });
+}
+
+test("requires an authoritative catalog and fails closed for disabled or mismatched entries", async () => {
+  const provider = new MockProvider();
+  const disabled = createGateway({
+    provider,
+    catalog: new StaticModelCatalog([{
+      modelId: "mock-small",
+      providerId: provider.providerId,
+      enabled: false
+    }])
+  });
+  await assert.rejects(disabled.invoke(request()), (error: unknown) =>
+    error instanceof GatewayError && error.code === "POLICY_DENIED"
+  );
+
+  const mismatched = createGateway({
+    provider,
+    catalog: new StaticModelCatalog([{
+      modelId: "mock-small",
+      providerId: "another-provider",
+      enabled: true
+    }])
+  });
+  await assert.rejects(mismatched.invoke(request()), (error: unknown) =>
+    error instanceof GatewayError && error.code === "POLICY_DENIED"
+  );
+});
+
 test("normalizes a successful mock invocation", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider(0, "ok") });
+  const gateway = createGateway({ provider: new MockProvider(0, "ok") });
   const response = await gateway.invoke(request());
   assert.equal(response.requestId, "req-test-1");
   assert.equal(response.output, "ok:5");
@@ -34,7 +74,7 @@ test("normalizes a successful mock invocation", async () => {
 });
 
 test("fails closed when capability is not granted", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   const req = request({ grant: {
     subject: "a-chat-api", capabilities: [], allowedModels: ["mock-small"],
     expiresAt: Date.now() + 60_000
@@ -45,14 +85,14 @@ test("fails closed when capability is not granted", async () => {
 });
 
 test("fails closed when model is outside the grant allowlist", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   await assert.rejects(gateway.invoke(request({ model: "unapproved-model" })), (error: unknown) =>
     error instanceof GatewayError && error.code === "POLICY_DENIED"
   );
 });
 
 test("rejects an expired grant", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   const req = request({ grant: {
     subject: "a-chat-api", capabilities: ["model.invoke"], allowedModels: ["mock-small"],
     expiresAt: Date.now() - 1
@@ -63,7 +103,7 @@ test("rejects an expired grant", async () => {
 });
 
 test("propagates gateway deadline and aborts provider work", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider(100) });
+  const gateway = createGateway({ provider: new MockProvider(100) });
   await assert.rejects(
     gateway.invoke(request({ constraints: { timeoutMs: 10, maxRetries: 0 } })),
     (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT"
@@ -71,7 +111,7 @@ test("propagates gateway deadline and aborts provider work", async () => {
 });
 
 test("propagates caller cancellation", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider(100) });
+  const gateway = createGateway({ provider: new MockProvider(100) });
   const controller = new AbortController();
   const pending = gateway.invoke(request(), controller.signal);
   setTimeout(() => controller.abort(), 5);
@@ -90,7 +130,7 @@ test("retries only classified transient provider errors and respects retry ceili
       return { text: "recovered" };
     }
   };
-  const gateway = new ModelGateway({ provider: flaky, maxRetries: 1, retryDelayMs: 1 });
+  const gateway = createGateway({ provider: flaky, maxRetries: 1, retryDelayMs: 1 });
   const response = await gateway.invoke(request({ constraints: { maxRetries: 1 } }));
   assert.equal(response.output, "recovered");
   assert.equal(calls, 2);
@@ -105,7 +145,7 @@ test("defaults to zero retries when request constraints are omitted", async () =
       throw new GatewayError("PROVIDER_UNAVAILABLE", "transient", true);
     }
   };
-  const gateway = new ModelGateway({ provider, maxRetries: 2, retryDelayMs: 0 });
+  const gateway = createGateway({ provider, maxRetries: 2, retryDelayMs: 0 });
   await assert.rejects(gateway.invoke(request({ constraints: undefined })));
   assert.equal(calls, 1);
 });
@@ -119,7 +159,7 @@ test("does not retry non-retryable provider errors", async () => {
       throw new GatewayError("PROVIDER_UNAVAILABLE", "permanent", false);
     }
   };
-  const gateway = new ModelGateway({ provider: failing, maxRetries: 2, retryDelayMs: 1 });
+  const gateway = createGateway({ provider: failing, maxRetries: 2, retryDelayMs: 1 });
   await assert.rejects(gateway.invoke(request({ constraints: { maxRetries: 2 } })));
   assert.equal(calls, 1);
 });
@@ -137,7 +177,7 @@ test("enforces the concurrency ceiling", async () => {
       return { text: "ok" };
     }
   };
-  const gateway = new ModelGateway({ provider, maxConcurrency: 2 });
+  const gateway = createGateway({ provider, maxConcurrency: 2 });
   await Promise.all([1, 2, 3, 4, 5].map(i => gateway.invoke(request({ requestId: "parallel-" + i }))));
   assert.equal(peak, 2);
 });
@@ -152,7 +192,7 @@ test("cancels a queued request without consuming a concurrency slot", async () =
       return { text: "ok" };
     }
   };
-  const gateway = new ModelGateway({ provider, maxConcurrency: 1 });
+  const gateway = createGateway({ provider, maxConcurrency: 1 });
   const first = gateway.invoke(request({ requestId: "first" }));
   const controller = new AbortController();
   const queued = gateway.invoke(request({ requestId: "queued" }), controller.signal);
@@ -170,7 +210,7 @@ test("rejects non-finite and invalid request constraint values", async () => {
     providerId: "invalid-constraints",
     async generate() { calls++; return { text: "unexpected" }; }
   };
-  const gateway = new ModelGateway({ provider });
+  const gateway = createGateway({ provider });
   const malformed = [
     { timeoutMs: Number.NaN, maxRetries: 0 },
     { timeoutMs: 500, maxRetries: Number.POSITIVE_INFINITY },
@@ -200,7 +240,7 @@ test("rejects invalid gateway retry and timeout configuration", async () => {
   ];
   for (const options of invalidOptions) {
     assert.throws(
-      () => new ModelGateway({ provider, ...options }),
+      () => createGateway({ provider, ...options }),
       (error: unknown) => error instanceof GatewayError && error.code === "INVALID_REQUEST"
     );
   }
@@ -212,7 +252,7 @@ test("rejects malformed request contracts before provider invocation", async () 
     providerId: "validation-test",
     async generate() { calls++; return { text: "unexpected" }; }
   };
-  const gateway = new ModelGateway({ provider });
+  const gateway = createGateway({ provider });
   await assert.rejects(
     gateway.invoke(request({ input: { prompt: 42 as unknown as string } })),
     (error: unknown) => error instanceof GatewayError && error.code === "INVALID_REQUEST"
@@ -221,7 +261,7 @@ test("rejects malformed request contracts before provider invocation", async () 
 });
 
 test("rejects a grant whose subject does not match the caller", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   const req = request({ grant: {
     subject: "another-service", capabilities: ["model.invoke"],
     allowedModels: ["mock-small"], expiresAt: Date.now() + 60_000
@@ -241,7 +281,7 @@ test("keeps concurrent request inputs isolated", async () => {
       return { text: input.prompt };
     }
   };
-  const gateway = new ModelGateway({ provider, maxConcurrency: 2 });
+  const gateway = createGateway({ provider, maxConcurrency: 2 });
   const [a, b] = await Promise.all([
     gateway.invoke(request({ requestId: "tenant-a", input: { prompt: "slow-tenant" } })),
     gateway.invoke(request({ requestId: "tenant-b", input: { prompt: "fast-tenant" } }))
@@ -267,7 +307,7 @@ test("does not retry a timed-out provider attempt", async () => {
       throw new GatewayError("PROVIDER_UNAVAILABLE", "late transient", true);
     }
   };
-  const gateway = new ModelGateway({ provider, maxRetries: 3 });
+  const gateway = createGateway({ provider, maxRetries: 3 });
   await assert.rejects(
     gateway.invoke(request({ constraints: { timeoutMs: 8, maxRetries: 3 } })),
     (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT"
@@ -276,7 +316,7 @@ test("does not retry a timed-out provider attempt", async () => {
 });
 
 test("rejects a grant with a non-finite expiry", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   const req = request({ grant: {
     subject: "a-chat-api", capabilities: ["model.invoke"], allowedModels: ["mock-small"],
     expiresAt: Number.NaN
@@ -288,7 +328,7 @@ test("rejects a grant with a non-finite expiry", async () => {
 
 test("emits redacted metadata telemetry on successful invocation", async () => {
   const events: Array<Record<string, unknown>> = [];
-  const gateway = new ModelGateway({
+  const gateway = createGateway({
     provider: new MockProvider(0, "safe-output"),
     telemetry: { record: event => events.push(event as unknown as Record<string, unknown>) }
   });
@@ -303,7 +343,7 @@ test("emits redacted metadata telemetry on successful invocation", async () => {
 });
 
 test("telemetry sink failure does not fail a successful invocation", async () => {
-  const gateway = new ModelGateway({
+  const gateway = createGateway({
     provider: new MockProvider(0, "ok"),
     telemetry: { record: () => { throw new Error("telemetry backend down"); } }
   });
@@ -317,7 +357,7 @@ test("records normalized failure telemetry without raw provider error text", asy
     providerId: "failure-telemetry",
     async generate() { throw new GatewayError("PROVIDER_UNAVAILABLE", "secret-bearing provider detail"); }
   };
-  const gateway = new ModelGateway({
+  const gateway = createGateway({
     provider,
     telemetry: { record: event => events.push(event as unknown as Record<string, unknown>) }
   });
@@ -330,7 +370,7 @@ test("records normalized failure telemetry without raw provider error text", asy
 
 
 test("fails closed for malformed grant collections and expiry types", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   const valid = request().grant;
   const malformedGrants = [
     { ...valid, capabilities: "model.invoke" },
@@ -351,7 +391,7 @@ test("fails closed for malformed grant collections and expiry types", async () =
 });
 
 test("fails closed for malformed caller identity fields", async () => {
-  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const gateway = createGateway({ provider: new MockProvider() });
   const malformedCallers = [
     { serviceId: 42, productId: "a-chat" },
     { serviceId: "a-chat-api", productId: null },
@@ -383,7 +423,7 @@ test("cancels multiple queued requests safely under concurrent load", async () =
       return { text: "ok" };
     }
   };
-  const gateway = new ModelGateway({ provider, maxConcurrency: 2 });
+  const gateway = createGateway({ provider, maxConcurrency: 2 });
   const first = gateway.invoke(request({ requestId: "load-first" }));
   const second = gateway.invoke(request({ requestId: "load-second" }));
   await bothStarted;
