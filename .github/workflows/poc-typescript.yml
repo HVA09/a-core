@@ -29,6 +29,11 @@ jobs:
       - name: Build and test
         working-directory: poc/typescript
         run: npm test
+      - name: Gateway evaluation harness
+        working-directory: poc/typescript
+        env:
+          EVAL_PROVIDER_LATENCY_MS: "2"
+        run: npm run evaluate
       - name: Benchmark harness smoke test
         working-directory: poc/typescript
         env:
