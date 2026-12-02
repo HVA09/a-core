@@ -308,3 +308,44 @@ test("fails closed for malformed caller identity fields", async () => {
     );
   }
 });
+
+test("cancels multiple queued requests safely under concurrent load", async () => {
+  let active = 0;
+  let calls = 0;
+  let signalStarted!: () => void;
+  let releaseActive!: () => void;
+  const bothStarted = new Promise<void>(resolve => { signalStarted = resolve; });
+  const release = new Promise<void>(resolve => { releaseActive = resolve; });
+  const provider: ProviderAdapter = {
+    providerId: "cancellation-load-test",
+    async generate() {
+      calls++;
+      active++;
+      if (active === 2) signalStarted();
+      await release;
+      active--;
+      return { text: "ok" };
+    }
+  };
+  const gateway = new ModelGateway({ provider, maxConcurrency: 2 });
+  const first = gateway.invoke(request({ requestId: "load-first" }));
+  const second = gateway.invoke(request({ requestId: "load-second" }));
+  await bothStarted;
+
+  const cancelledControllers = [new AbortController(), new AbortController(), new AbortController()];
+  const cancelled = cancelledControllers.map((controller, index) =>
+    gateway.invoke(request({ requestId: "load-cancel-" + index }), controller.signal)
+  );
+  const survivor = gateway.invoke(request({ requestId: "load-survivor" }));
+  for (const controller of cancelledControllers) controller.abort();
+
+  const cancelledResults = Promise.all(cancelled.map(pending =>
+    assert.rejects(pending, (error: unknown) =>
+      error instanceof GatewayError && error.code === "CANCELLED"
+    )
+  ));
+  releaseActive();
+  await Promise.all([first, second, survivor, cancelledResults]);
+  assert.equal(calls, 3);
+  assert.equal(active, 0);
+});
