@@ -52,3 +52,5 @@ The CI workflow runs the type-safe acceptance tests, evaluation harness, and syn
 ## Acceptance and production gate
 
 Run `npm test`; all tests must pass. Do not interpret this mock-only spike as production readiness or as approval of a provider, hosting platform, or database. Production use additionally requires authenticated service identity, cryptographically verified scoped grants, operational telemetry with redaction, load/latency benchmarks, provider failure tests, and a security review.
+
+CodeQL source analysis is configured for pull requests targeting the A Core bootstrap branch and main; check the PR's CodeQL results for actual findings.
