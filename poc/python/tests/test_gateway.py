@@ -58,6 +58,41 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             await make_gateway().invoke(make_request(grant=grant))
         self.assertEqual(caught.exception.code, "POLICY_DENIED")
 
+    async def test_denies_malformed_grant_fields_without_raising_type_errors(self):
+        malformed_grants = [
+            Grant("a-chat-api", "model.invoke", (MODEL,), time.time() + 60),
+            Grant("a-chat-api", ("model.invoke",), MODEL, time.time() + 60),
+            Grant("a-chat-api", ("model.invoke",), (MODEL,), "never"),
+            Grant(123, ("model.invoke",), (MODEL,), time.time() + 60),
+        ]
+        for grant in malformed_grants:
+            with self.subTest(grant=grant):
+                with self.assertRaises(GatewayError) as caught:
+                    await make_gateway().invoke(make_request(grant=grant))
+                self.assertEqual(caught.exception.code, "POLICY_DENIED")
+
+    async def test_denies_boolean_and_non_finite_grant_expiry(self):
+        for expiry in (True, float("nan"), float("inf"), float("-inf")):
+            grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), expiry)
+            with self.subTest(expiry=expiry):
+                with self.assertRaises(GatewayError) as caught:
+                    await make_gateway().invoke(make_request(grant=grant))
+                self.assertEqual(caught.exception.code, "POLICY_DENIED")
+
+    async def test_rejects_malformed_caller_and_request_identifiers(self):
+        malformed = [
+            make_request(request_id=7),
+            make_request(caller=Caller(123, "a-chat")),
+            make_request(caller=Caller("a-chat-api", None)),
+            make_request(timeout_ms=True),
+            make_request(max_retries=True),
+        ]
+        for request in malformed:
+            with self.subTest(request=request):
+                with self.assertRaises(GatewayError) as caught:
+                    await make_gateway().invoke(request)
+                self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
     async def test_denies_unknown_model(self):
         model = "unknown"
         grant = Grant("a-chat-api", ("model.invoke",), (model,), time.time() + 60)
