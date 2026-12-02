@@ -3,8 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from .contracts import GatewayErrorCode
+
 
 GatewayOutcome = Literal["success", "failure"]
+TelemetryErrorCode = GatewayErrorCode | Literal["INTERNAL"]
 
 
 @dataclass(frozen=True)
@@ -20,7 +23,7 @@ class GatewayTelemetryEvent:
     attempts: int
     input_characters: int
     output_characters: int
-    error_code: str | None = None
+    error_code: TelemetryErrorCode | None = None
 
 
 class GatewayTelemetry(Protocol):
