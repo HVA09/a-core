@@ -125,7 +125,7 @@ Both candidates implement the same seven functional evaluation scenarios: author
 
 | Evidence | TypeScript | Python |
 |---|---:|---:|
-| Unit/acceptance tests | 27 passed | 13 passed |
+| Unit/acceptance tests | 27 passed | 16 passed |
 | Evaluation vectors | 7/7 passed | 7/7 passed |
 | Synthetic benchmark smoke | 40/40 requests | 40/40 requests |
 | Benchmark concurrency | 4 | 4 |
@@ -138,21 +138,26 @@ Both candidates implement the same seven functional evaluation scenarios: author
 
 The one-run figures above are smoke-test observations from separate hosted CI executions. They are not a statistically valid performance comparison: runner noise, process startup, runtime warm-up, and measurement differences can dominate these small workloads. The apparent throughput difference must not be interpreted as a Python or TypeScript advantage. Python memory is intentionally not measured by its current standard-library harness.
 
-The TypeScript spike has a broader acceptance suite at this stage; test counts alone do not indicate runtime superiority. Both spikes remain incomplete for production gates: neither has authenticated service ingress, cryptographically verified grants, streaming, production telemetry export, real-provider behavior, or an independent security review.
+The TypeScript spike currently has a broader acceptance suite; test counts alone do not indicate runtime superiority. Python grant validation was hardened to reject malformed subjects, capability/model collections, non-numeric or non-finite expiries, malformed caller identifiers, and boolean timeout/retry values without leaking raw type errors. Both spikes remain incomplete for production gates: neither has authenticated service ingress, cryptographically verified grants, streaming, production telemetry export, real-provider behavior, or an independent security review.
 
 ### Next evidence required
 
 1. Run at least 10 repeated benchmark trials per runtime on the same pinned runner image, with warm-up and identical concurrency/request profiles; report median and dispersion, not only one run.
 2. Add equivalent memory/CPU measurement using the same external profiler for both runtimes.
-3. Add equivalent malformed-grant, provider-failure, cancellation-under-load, and redaction tests to close acceptance-suite coverage gaps.
+3. Continue parity work for provider-failure classification, cancellation-under-load, and telemetry redaction. Python now has explicit malformed-grant and caller-contract tests (16 unit tests total); add matching malformed-array cases to TypeScript where useful.
 4. Run dependency/security review and verify static analysis against actual source files.
 5. Reassess maintainability, packaging, startup, and operational complexity before writing a superseding ADR.
 
 **Current decision: deferred.** TypeScript remains the initial API-facing hypothesis, not an approved choice. Python parity evidence is now available, but neither candidate is approved for production and no provider, database, or hosting platform is selected.
 
 
+### Benchmark protocol
+
+A repeatable runtime benchmark procedure is documented in [BENCHMARK-PROTOCOL.md](../evaluation/BENCHMARK-PROTOCOL.md). It requires equivalent workloads, a pinned comparable runner, warm-up, at least 10 measured runs per runtime/profile, shared CPU/memory profiling, and median plus dispersion reporting. The existing one-run smoke measurements remain non-decision-grade.
+
 ### CI evidence links
 
 - TypeScript tests, evaluation, and benchmark: https://github.com/HVA09/a-core/actions/runs/46866166087
-- Python tests, evaluation, and benchmark: https://github.com/HVA09/a-core/actions/runs/46866169507
-- CodeQL source-analysis runs for the stacked PoCs: TypeScript https://github.com/HVA09/a-core/actions/runs/46866166016 and Python https://github.com/HVA09/a-core/actions/runs/46866169356. These scans were still running at the time this snapshot was written; do not treat them as completed until their final conclusions are checked.
+- Python tests, evaluation, and benchmark before malformed-grant hardening: https://github.com/HVA09/a-core/actions/runs/46866169507
+- Python tests, evaluation, and benchmark after malformed-grant hardening (16 unit tests, 7/7 evaluation vectors): https://github.com/HVA09/a-core/actions/runs/46868447697
+- CodeQL attempts on both languages scanned source files but failed while uploading SARIF because GitHub Code Scanning is not enabled for this private repository. TypeScript: https://github.com/HVA09/a-core/actions/runs/46866166016; Python: https://github.com/HVA09/a-core/actions/runs/46866169356. A newer Python CodeQL run is in progress: https://github.com/HVA09/a-core/actions/runs/46868447800. No clean CodeQL result or absence of findings is claimed.
