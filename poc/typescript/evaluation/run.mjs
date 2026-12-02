@@ -56,17 +56,17 @@ const cases = [
   },
   {
     name: "unknown model",
-    request: () => baseRequest({ model: "not-in-catalog" }),
+    request: () => baseRequest({ model: "not-in-catalog", grant: { ...baseRequest().grant, allowedModels: ["not-in-catalog"] } }),
     expected: "POLICY_DENIED"
   },
   {
     name: "disabled model",
-    request: () => baseRequest({ model: "disabled-model" }),
+    request: () => baseRequest({ model: "disabled-model", grant: { ...baseRequest().grant, allowedModels: ["disabled-model"] } }),
     expected: "POLICY_DENIED"
   },
   {
     name: "provider mapping mismatch",
-    request: () => baseRequest({ model: "other-provider-model" }),
+    request: () => baseRequest({ model: "other-provider-model", grant: { ...baseRequest().grant, allowedModels: ["other-provider-model"] } }),
     expected: "POLICY_DENIED"
   },
   {
