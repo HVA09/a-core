@@ -271,3 +271,40 @@ test("records normalized failure telemetry without raw provider error text", asy
   assert.equal(events[0].errorCode, "PROVIDER_UNAVAILABLE");
   assert.equal(JSON.stringify(events[0]).includes("secret-bearing"), false);
 });
+
+
+test("fails closed for malformed grant collections and expiry types", async () => {
+  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const valid = request().grant;
+  const malformedGrants = [
+    { ...valid, capabilities: "model.invoke" },
+    { ...valid, allowedModels: "mock-small" },
+    { ...valid, capabilities: [null] },
+    { ...valid, allowedModels: [42] },
+    { ...valid, subject: 42 },
+    { ...valid, expiresAt: "later" },
+    { ...valid, expiresAt: Number.POSITIVE_INFINITY },
+    { ...valid, expiresAt: Number.NEGATIVE_INFINITY }
+  ];
+  for (const grant of malformedGrants) {
+    await assert.rejects(
+      gateway.invoke(request({ grant: grant as unknown as GatewayRequest["grant"] })),
+      (error: unknown) => error instanceof GatewayError && error.code === "POLICY_DENIED"
+    );
+  }
+});
+
+test("fails closed for malformed caller identity fields", async () => {
+  const gateway = new ModelGateway({ provider: new MockProvider() });
+  const malformedCallers = [
+    { serviceId: 42, productId: "a-chat" },
+    { serviceId: "a-chat-api", productId: null },
+    { serviceId: "", productId: "a-chat" }
+  ];
+  for (const caller of malformedCallers) {
+    await assert.rejects(
+      gateway.invoke(request({ caller: caller as unknown as GatewayRequest["caller"] })),
+      (error: unknown) => error instanceof GatewayError && error.code === "INVALID_REQUEST"
+    );
+  }
+});
