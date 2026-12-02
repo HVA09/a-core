@@ -6,6 +6,7 @@ import {
   ProviderRequest
 } from "../src/contracts";
 import { ModelGateway } from "../src/gateway";
+import { StaticModelCatalog } from "../src/model-catalog";
 
 function request(overrides: Partial<GatewayRequest> = {}): GatewayRequest {
   return {
@@ -44,6 +45,17 @@ class EchoProvider implements ProviderAdapter {
   }
 }
 
+function gatewayFor(provider: ProviderAdapter): ModelGateway {
+  return new ModelGateway({
+    provider,
+    catalog: new StaticModelCatalog([{
+      modelId: "contract-model",
+      providerId: provider.providerId,
+      enabled: true
+    }])
+  });
+}
+
 /**
  * Shared adapter contract: every implementation must expose a stable ID,
  * accept the normalized request and cancellation signal, and return text.
@@ -54,7 +66,7 @@ function verifyProviderContract(name: string, create: () => ProviderAdapter, exp
     assert.equal(typeof provider.providerId, "string");
     assert.ok(provider.providerId.length > 0);
 
-    const gateway = new ModelGateway({ provider });
+    const gateway = gatewayFor(provider);
     const response = await gateway.invoke(request());
 
     assert.equal(response.requestId, "provider-contract-1");
@@ -71,7 +83,7 @@ verifyProviderContract("echo implementation", () => new EchoProvider(), "portabl
 test("gateway provider substitution does not change the public response contract", async () => {
   const providers: ProviderAdapter[] = [new FixedResponseProvider(), new EchoProvider()];
   const responses = await Promise.all(
-    providers.map(provider => new ModelGateway({ provider }).invoke(request()))
+    providers.map(provider => gatewayFor(provider).invoke(request()))
   );
 
   for (const response of responses) {
