@@ -164,6 +164,28 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GatewayError):
                     make_gateway(retry_delay_ms=value)
 
+    async def test_request_defaults_to_zero_retries_even_when_gateway_ceiling_is_higher(self):
+        class RetryableProvider:
+            provider_id = "default-retry-count"
+
+            def __init__(self):
+                self.calls = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                raise GatewayError("PROVIDER_UNAVAILABLE", "transient", retryable=True)
+
+        provider = RetryableProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, "default-retry-count")],
+            max_retries=2,
+            retry_delay_ms=0,
+        )
+        with self.assertRaises(GatewayError):
+            await gateway.invoke(make_request())
+        self.assertEqual(provider.calls, 1)
+
     async def test_does_not_retry_non_retryable_provider_errors(self):
         class PermanentFailureProvider:
             provider_id = "permanent-failure"
