@@ -1,0 +1,34 @@
+# A Core Model Gateway — Python parity PoC
+
+This is a standard-library-only, mock-only implementation intended to compare Python with the TypeScript gateway spike. It makes no network calls and uses no provider credentials.
+
+## Run locally
+
+Requirements: Python 3.11+.
+
+From this directory:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+python evaluation/run.py
+```
+
+## Demonstrated behavior
+
+- Typed request, grant, caller, provider, and response contracts.
+- Fail-closed subject, capability, expiry, and model allowlist checks.
+- Static model catalog with enabled-state and provider mapping enforcement.
+- Async provider adapter boundary, bounded concurrency, deadline, cancellation propagation, and retry ceiling.
+- Seven shared evaluation scenarios matching the TypeScript PoC.
+- Machine-readable JSON report with pass rate and observed p50/p95/max latency; cost is null because no provider pricing is configured.
+
+## Security and scope
+
+The PoC trusts caller and grant values supplied to the gateway; it does not authenticate network callers or verify cryptographic grant signatures. It is not an authorization service and must not be exposed as a network endpoint. Production use requires a trusted authenticated service boundary and verified, signed, scoped grants.
+
+## Limitations
+
+- Mock provider only; no HTTP listener, real provider SDK, credentials, database, deployment, or durable telemetry.
+- Latency values are local mock observations, not real provider or production capacity claims.
+- No model-quality or cost evaluation is performed.
+- This parity spike is not production-ready and does not modify A chat or product-owned identity, permissions, conversations, files, projects, or memory.
