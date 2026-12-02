@@ -47,6 +47,18 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.output, "mock:5")
         self.assertEqual(response.input_characters, 5)
 
+    async def test_rejects_invalid_gateway_limit_types(self):
+        invalid_limits = (
+            {"max_concurrency": True},
+            {"max_concurrency": 1.5},
+            {"max_timeout_ms": False},
+            {"max_retries": True},
+        )
+        for limits in invalid_limits:
+            with self.subTest(limits=limits):
+                with self.assertRaises(GatewayError):
+                    make_gateway(**limits)
+
     async def test_denies_missing_capability(self):
         grant = Grant("a-chat-api", (), (MODEL,), time.time() + 60)
         with self.assertRaisesRegex(GatewayError, "does not authorize"):
@@ -298,6 +310,18 @@ class CatalogTests(unittest.TestCase):
     def test_rejects_malformed_entries(self):
         with self.assertRaises(GatewayError):
             StaticModelCatalog([ModelEntry(" ", "mock")])
+
+    def test_rejects_malformed_entry_field_types(self):
+        malformed = (
+            ModelEntry(42, "mock"),
+            ModelEntry("model", None),
+            ModelEntry("model", "mock", 1),
+            None,
+        )
+        for entry in malformed:
+            with self.subTest(entry=entry):
+                with self.assertRaises(GatewayError):
+                    StaticModelCatalog([entry])
 
 
 if __name__ == "__main__":
