@@ -41,3 +41,7 @@ CodeQL source analysis is enabled for pull requests targeting the A Core bootstr
 ## Continuous integration
 
 GitHub Actions runs the unit tests, seven evaluation scenarios, and benchmark smoke test on Python source changes. The workflow detects tracked Python source in a step and safely skips test execution when the source tree is not present.
+
+## Cross-runtime contract alignment
+
+The Python request and response dataclasses mirror the TypeScript wire-contract structure: `input.prompt`, optional `constraints.timeoutMs/maxRetries`, and `usage.inputCharacters/outputCharacters` (Python field names use snake_case). Grant expiry is Unix epoch milliseconds in both implementations. The parity tests and evaluation fixtures use this unit explicitly. Cancellation surface semantics and non-cooperative provider deadline behavior remain under parity review; passing the existing smoke suite alone does not establish full runtime equivalence.
