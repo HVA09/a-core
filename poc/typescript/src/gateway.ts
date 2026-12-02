@@ -199,8 +199,7 @@ export class ModelGateway {
   }
 
   private validateCatalog(modelId: string): void {
-    // The optional catalog preserves the isolated PoC's pre-catalog test path.
-    // Production integrations must always inject an authoritative catalog.
+    // Every invocation must resolve through the injected authoritative catalog.
     const entry = this.options.catalog.resolve(modelId);
     if (!entry || !entry.enabled || entry.providerId !== this.options.provider.providerId) {
       throw new GatewayError("POLICY_DENIED", "Model is unavailable for the configured provider");
