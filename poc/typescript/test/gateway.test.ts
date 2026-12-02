@@ -110,6 +110,36 @@ test("propagates gateway deadline and aborts provider work", async () => {
   );
 });
 
+test("enforces deadlines when an adapter ignores abort and retains its concurrency slot", async () => {
+  let calls = 0;
+  let finishFirst!: () => void;
+  const firstOperation = new Promise<void>(resolve => { finishFirst = resolve; });
+  const provider: ProviderAdapter = {
+    providerId: "non-cooperative-timeout",
+    async generate() {
+      calls++;
+      if (calls === 1) await firstOperation;
+      return { text: "ok" };
+    }
+  };
+  const gateway = createGateway({ provider, maxConcurrency: 1 });
+  await assert.rejects(
+    gateway.invoke(request({ constraints: { timeoutMs: 10, maxRetries: 0 } })),
+    (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT"
+  );
+
+  const queued = gateway.invoke(request({
+    requestId: "after-non-cooperative-timeout",
+    constraints: { timeoutMs: 500, maxRetries: 0 }
+  }));
+  await wait(5);
+  assert.equal(calls, 1, "queued work must not bypass the still-running provider operation");
+  finishFirst();
+  const response = await queued;
+  assert.equal(response.output, "ok");
+  assert.equal(calls, 2);
+});
+
 test("propagates caller cancellation", async () => {
   const gateway = createGateway({ provider: new MockProvider(100) });
   const controller = new AbortController();
