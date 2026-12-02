@@ -184,21 +184,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             await task
 
 
-class CatalogTests(unittest.TestCase):
-    def test_rejects_duplicate_model_ids(self):
-        with self.assertRaises(GatewayError):
-            StaticModelCatalog([
-                ModelEntry("duplicate", "mock"),
-                ModelEntry("duplicate", "mock"),
-            ])
 
-    def test_rejects_malformed_entries(self):
-        with self.assertRaises(GatewayError):
-            StaticModelCatalog([ModelEntry(" ", "mock")])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
     async def test_cancels_multiple_queued_requests_under_concurrent_load(self):
         both_started = asyncio.Event()
@@ -246,3 +232,20 @@ if __name__ == "__main__":
         await asyncio.gather(first, second, survivor)
         self.assertEqual(provider.calls, 3)
         self.assertEqual(provider.active, 0)
+
+
+class CatalogTests(unittest.TestCase):
+    def test_rejects_duplicate_model_ids(self):
+        with self.assertRaises(GatewayError):
+            StaticModelCatalog([
+                ModelEntry("duplicate", "mock"),
+                ModelEntry("duplicate", "mock"),
+            ])
+
+    def test_rejects_malformed_entries(self):
+        with self.assertRaises(GatewayError):
+            StaticModelCatalog([ModelEntry(" ", "mock")])
+
+
+if __name__ == "__main__":
+    unittest.main()
