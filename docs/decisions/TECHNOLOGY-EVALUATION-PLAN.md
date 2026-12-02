@@ -112,3 +112,40 @@ After the spike, update or supersede ADR-0001 with:
 - Operational/deployment implications.
 - Known limitations and revisit triggers.
 - Explicitly deferred provider, database, and hosting decisions.
+
+
+## 10. Progress snapshot — 2026-12-02 (not a decision)
+
+Two mock-only parity spikes now exist on separate Draft pull requests:
+
+- TypeScript: PR #2 — https://github.com/HVA09/a-core/pull/2
+- Python: PR #3 — https://github.com/HVA09/a-core/pull/3
+
+Both candidates implement the same seven functional evaluation scenarios: authorized invocation, capability denial, expired grant, unknown model, disabled model, provider mapping mismatch, and malformed request. Both report 7/7 passing in their latest successful CI evaluation runs.
+
+| Evidence | TypeScript | Python |
+|---|---:|---:|
+| Unit/acceptance tests | 27 passed | 13 passed |
+| Evaluation vectors | 7/7 passed | 7/7 passed |
+| Synthetic benchmark smoke | 40/40 requests | 40/40 requests |
+| Benchmark concurrency | 4 | 4 |
+| Simulated provider delay | 1 ms | 1 ms |
+| One-run throughput | 3,024 req/s | 3,212 req/s |
+| One-run p50 latency | 6.40 ms | 6.13 ms |
+| One-run p95 latency | 10.81 ms | 11.65 ms |
+| One-run p99 latency | 11.90 ms | 11.66 ms |
+| Memory | RSS delta reported | Not measured |
+
+The one-run figures above are smoke-test observations from separate hosted CI executions. They are not a statistically valid performance comparison: runner noise, process startup, runtime warm-up, and measurement differences can dominate these small workloads. The apparent throughput difference must not be interpreted as a Python or TypeScript advantage. Python memory is intentionally not measured by its current standard-library harness.
+
+The TypeScript spike has a broader acceptance suite at this stage; test counts alone do not indicate runtime superiority. Both spikes remain incomplete for production gates: neither has authenticated service ingress, cryptographically verified grants, streaming, production telemetry export, real-provider behavior, or an independent security review.
+
+### Next evidence required
+
+1. Run at least 10 repeated benchmark trials per runtime on the same pinned runner image, with warm-up and identical concurrency/request profiles; report median and dispersion, not only one run.
+2. Add equivalent memory/CPU measurement using the same external profiler for both runtimes.
+3. Add equivalent malformed-grant, provider-failure, cancellation-under-load, and redaction tests to close acceptance-suite coverage gaps.
+4. Run dependency/security review and verify static analysis against actual source files.
+5. Reassess maintainability, packaging, startup, and operational complexity before writing a superseding ADR.
+
+**Current decision: deferred.** TypeScript remains the initial API-facing hypothesis, not an approved choice. Python parity evidence is now available, but neither candidate is approved for production and no provider, database, or hosting platform is selected.
