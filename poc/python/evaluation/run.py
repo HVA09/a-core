@@ -36,7 +36,7 @@ def make_request(**overrides) -> Request:
         "request_id": f"evaluation-{sequence}",
         "caller": Caller("evaluation-runner", "a-core-poc"),
         "capability": "model.invoke",
-        "grant": Grant("evaluation-runner", ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
+        "grant": Grant("evaluation-runner", ("model.invoke",), (MODEL,), ((time.time() + 60) * 1000) * 1000),
         "model": MODEL,
         "input": RequestInput("evaluation prompt"),
         "constraints": RequestConstraints(timeout_ms=1000, max_retries=0),
@@ -59,12 +59,12 @@ async def main() -> int:
     )
 
     def with_model(model: str) -> Request:
-        grant = Grant("evaluation-runner", ("model.invoke",), (model,), time.time() + 60)
+        grant = Grant("evaluation-runner", ("model.invoke",), (model,), (time.time() + 60) * 1000)
         return make_request(model=model, grant=grant)
 
     scenarios = [
         ("authorized invocation", lambda: make_request(), "success"),
-        ("capability denial", lambda: make_request(grant=Grant("evaluation-runner", (), (MODEL,), time.time() + 60)), "POLICY_DENIED"),
+        ("capability denial", lambda: make_request(grant=Grant("evaluation-runner", (), (MODEL,), (time.time() + 60) * 1000)), "POLICY_DENIED"),
         ("expired grant", lambda: make_request(grant=Grant("evaluation-runner", ("model.invoke",), (MODEL,), (time.time() - 1) * 1000)), "POLICY_DENIED"),
         ("unknown model", lambda: with_model("not-in-catalog"), "POLICY_DENIED"),
         ("disabled model", lambda: with_model("disabled-model"), "POLICY_DENIED"),
