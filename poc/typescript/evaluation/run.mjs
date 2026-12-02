@@ -8,7 +8,8 @@ const { StaticModelCatalog } = require("../dist/src/model-catalog.js");
 const { GatewayError } = require("../dist/src/contracts.js");
 
 const model = "eval-mock";
-let requestSequence = 0;\nconst baseRequest = (overrides = {}) => ({
+let requestSequence = 0;
+const baseRequest = (overrides = {}) => ({
   version: "2026-12-01",
   requestId: "evaluation-" + (++requestSequence),
   caller: { serviceId: "evaluation-runner", productId: "a-core-poc" },
