@@ -12,6 +12,8 @@ from a_core_gateway import (
     ModelGateway,
     MockProvider,
     Request,
+    RequestConstraints,
+    RequestInput,
     StaticModelCatalog,
 )
 
@@ -25,11 +27,10 @@ def make_request(**overrides) -> Request:
         "request_id": "python-test-1",
         "caller": Caller("a-chat-api", "a-chat"),
         "capability": "model.invoke",
-        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), time.time() + 60),
+        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
         "model": MODEL,
-        "prompt": "hello",
-        "timeout_ms": 500,
-        "max_retries": 0,
+        "input": RequestInput("hello"),
+        "constraints": RequestConstraints(timeout_ms=500, max_retries=0),
     }
     values.update(overrides)
     return Request(**values)
@@ -45,7 +46,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_successful_mock_invocation(self):
         response = await make_gateway().invoke(make_request())
         self.assertEqual(response.output, "mock:5")
-        self.assertEqual(response.input_characters, 5)
+        self.assertEqual(response.usage.input_characters, 5)
 
     async def test_rejects_invalid_gateway_limit_types(self):
         invalid_limits = (
@@ -65,7 +66,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             await make_gateway().invoke(make_request(grant=grant))
 
     async def test_denies_expired_grant(self):
-        grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), time.time() - 1)
+        grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), (time.time() - 1) * 1000)
         with self.assertRaises(GatewayError) as caught:
             await make_gateway().invoke(make_request(grant=grant))
         self.assertEqual(caught.exception.code, "POLICY_DENIED")
@@ -96,8 +97,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             make_request(request_id=7),
             make_request(caller=Caller(123, "a-chat")),
             make_request(caller=Caller("a-chat-api", None)),
-            make_request(timeout_ms=True),
-            make_request(max_retries=True),
+            make_request(constraints=RequestConstraints(timeout_ms=True)),
+            make_request(constraints=RequestConstraints(max_retries=True)),
         ]
         for request in malformed:
             with self.subTest(request=request):
@@ -126,13 +127,13 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rejects_malformed_request(self):
         with self.assertRaises(GatewayError) as caught:
-            await make_gateway().invoke(make_request(prompt=42))
+            await make_gateway().invoke(make_request(input=RequestInput(42)))
         self.assertEqual(caught.exception.code, "INVALID_REQUEST")
 
     async def test_enforces_gateway_deadline(self):
         gateway = make_gateway(provider=MockProvider(latency_ms=80))
         with self.assertRaises(GatewayError) as caught:
-            await gateway.invoke(make_request(timeout_ms=5))
+            await gateway.invoke(make_request(constraints=RequestConstraints(timeout_ms=5)))
         self.assertEqual(caught.exception.code, "TIMEOUT")
 
     async def test_retries_only_retryable_provider_errors(self):
@@ -154,7 +155,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             entries=[ModelEntry(MODEL, "flaky")],
             max_retries=1,
         )
-        response = await gateway.invoke(make_request(max_retries=1))
+        response = await gateway.invoke(make_request(constraints=RequestConstraints(max_retries=1)))
         self.assertEqual(response.output, "recovered")
         self.assertEqual(provider.calls, 2)
 
@@ -205,7 +206,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             retry_delay_ms=0,
         )
         with self.assertRaises(GatewayError):
-            await gateway.invoke(make_request(max_retries=3))
+            await gateway.invoke(make_request(constraints=RequestConstraints(max_retries=3)))
         self.assertEqual(provider.calls, 1)
 
     async def test_enforces_concurrency_limit(self):
@@ -256,7 +257,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             provider=MockProvider(0, "safe-output"),
             telemetry=Sink(),
         )
-        await gateway.invoke(make_request(prompt="private prompt marker"))
+        await gateway.invoke(make_request(input=RequestInput("private prompt marker")))
         self.assertEqual(len(events), 1)
         event = events[0]
         self.assertEqual(event.event, "gateway.invocation.completed")

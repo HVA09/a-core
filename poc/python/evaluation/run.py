@@ -18,6 +18,8 @@ from a_core_gateway import (  # noqa: E402
     ModelGateway,
     MockProvider,
     Request,
+    RequestConstraints,
+    RequestInput,
     StaticModelCatalog,
 )
 
@@ -34,11 +36,10 @@ def make_request(**overrides) -> Request:
         "request_id": f"evaluation-{sequence}",
         "caller": Caller("evaluation-runner", "a-core-poc"),
         "capability": "model.invoke",
-        "grant": Grant("evaluation-runner", ("model.invoke",), (MODEL,), time.time() + 60),
+        "grant": Grant("evaluation-runner", ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
         "model": MODEL,
-        "prompt": "evaluation prompt",
-        "timeout_ms": 1000,
-        "max_retries": 0,
+        "input": RequestInput("evaluation prompt"),
+        "constraints": RequestConstraints(timeout_ms=1000, max_retries=0),
     }
     values.update(overrides)
     return Request(**values)
@@ -64,11 +65,11 @@ async def main() -> int:
     scenarios = [
         ("authorized invocation", lambda: make_request(), "success"),
         ("capability denial", lambda: make_request(grant=Grant("evaluation-runner", (), (MODEL,), time.time() + 60)), "POLICY_DENIED"),
-        ("expired grant", lambda: make_request(grant=Grant("evaluation-runner", ("model.invoke",), (MODEL,), time.time() - 1)), "POLICY_DENIED"),
+        ("expired grant", lambda: make_request(grant=Grant("evaluation-runner", ("model.invoke",), (MODEL,), (time.time() - 1) * 1000)), "POLICY_DENIED"),
         ("unknown model", lambda: with_model("not-in-catalog"), "POLICY_DENIED"),
         ("disabled model", lambda: with_model("disabled-model"), "POLICY_DENIED"),
         ("provider mapping mismatch", lambda: with_model("other-provider-model"), "POLICY_DENIED"),
-        ("malformed request", lambda: make_request(prompt=7), "INVALID_REQUEST"),
+        ("malformed request", lambda: make_request(input=RequestInput(7)), "INVALID_REQUEST"),
     ]
 
     observations = []

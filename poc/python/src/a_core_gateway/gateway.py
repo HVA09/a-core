@@ -4,7 +4,14 @@ import asyncio
 import time
 
 from .catalog import StaticModelCatalog
-from .contracts import GatewayError, Provider, Request, Response
+from .contracts import (
+    GatewayError,
+    Provider,
+    Request,
+    RequestConstraints,
+    Response,
+    Usage,
+)
 from .policy import authorize, validate_request
 from .telemetry import GatewayTelemetry, GatewayTelemetryEvent
 
@@ -51,9 +58,11 @@ class ModelGateway:
         if entry is None or not entry.enabled or entry.provider_id != self._provider.provider_id:
             raise GatewayError("POLICY_DENIED", "Model is unavailable for the configured provider")
 
+        constraints = request.constraints or RequestConstraints()
+        prompt = request.input.prompt
         started_at = time.perf_counter()
-        timeout_ms = min(request.timeout_ms, self._max_timeout_ms)
-        retries = min(request.max_retries, self._max_retries)
+        timeout_ms = min(constraints.timeout_ms, self._max_timeout_ms)
+        retries = min(constraints.max_retries, self._max_retries)
         attempts = 0
         output_characters = 0
         outcome = "failure"
@@ -64,7 +73,7 @@ class ModelGateway:
                     for attempt in range(retries + 1):
                         attempts += 1
                         try:
-                            output = await self._provider.generate(request.model, request.prompt)
+                            output = await self._provider.generate(request.model, prompt)
                             if not isinstance(output, str):
                                 raise GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response")
                             output_characters = len(output)
@@ -73,8 +82,10 @@ class ModelGateway:
                                 request_id=request.request_id,
                                 model=request.model,
                                 output=output,
-                                input_characters=len(request.prompt),
-                                output_characters=output_characters,
+                                usage=Usage(
+                                    input_characters=len(prompt),
+                                    output_characters=output_characters,
+                                ),
                             )
                         except GatewayError as error:
                             if not error.retryable or attempt >= retries:
@@ -104,7 +115,7 @@ class ModelGateway:
                     outcome=outcome,
                     duration_ms=max(0.0, (time.perf_counter() - started_at) * 1000),
                     attempts=attempts,
-                    input_characters=len(request.prompt),
+                    input_characters=len(prompt),
                     output_characters=output_characters,
                     error_code=error_code,
                 )

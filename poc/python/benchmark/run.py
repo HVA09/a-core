@@ -16,6 +16,8 @@ from a_core_gateway import (  # noqa: E402
     ModelGateway,
     MockProvider,
     Request,
+    RequestConstraints,
+    RequestInput,
     StaticModelCatalog,
 )
 
@@ -50,11 +52,10 @@ async def main() -> int:
             request_id=f"bench-{index}",
             caller=Caller("benchmark-runner", "a-core-poc-benchmark"),
             capability="model.invoke",
-            grant=Grant("benchmark-runner", ("model.invoke",), (model,), time.time() + 60),
+            grant=Grant("benchmark-runner", ("model.invoke",), (model,), (time.time() + 60) * 1000),
             model=model,
-            prompt="synthetic benchmark input",
-            timeout_ms=30_000,
-            max_retries=0,
+            input=RequestInput("synthetic benchmark input"),
+            constraints=RequestConstraints(timeout_ms=30_000, max_retries=0),
         )
         started = time.perf_counter()
         await gateway.invoke(request)

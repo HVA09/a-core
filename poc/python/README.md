@@ -15,8 +15,8 @@ python evaluation/run.py
 
 ## Demonstrated behavior
 
-- Typed request, grant, caller, provider, and response contracts.
-- Fail-closed subject, capability, expiry, and model allowlist checks.
+- Typed request, grant, caller, provider, and response contracts aligned with TypeScript: nested `input.prompt`, optional `constraints`, and nested `usage`.
+- Fail-closed subject, capability, expiry, and model allowlist checks; grant expiry uses Unix epoch milliseconds in both implementations.
 - Static model catalog with enabled-state and provider mapping enforcement.
 - Async provider adapter boundary, bounded concurrency, deadline, cancellation propagation, and retry ceiling.
 - Shared Gateway error-code contract aligned with TypeScript.

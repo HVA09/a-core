@@ -48,7 +48,19 @@ class Grant:
     subject: str
     capabilities: tuple[str, ...]
     allowed_models: tuple[str, ...]
+    # Unix epoch milliseconds, matching the TypeScript expiresAt contract.
     expires_at: float
+
+
+@dataclass(frozen=True)
+class RequestInput:
+    prompt: str
+
+
+@dataclass(frozen=True)
+class RequestConstraints:
+    timeout_ms: int = 1000
+    max_retries: int = 0
 
 
 @dataclass(frozen=True)
@@ -59,9 +71,14 @@ class Request:
     capability: str
     grant: Grant
     model: str
-    prompt: str
-    timeout_ms: int = 1000
-    max_retries: int = 0
+    input: RequestInput
+    constraints: RequestConstraints | None = None
+
+
+@dataclass(frozen=True)
+class Usage:
+    input_characters: int
+    output_characters: int
 
 
 @dataclass(frozen=True)
@@ -69,8 +86,7 @@ class Response:
     request_id: str
     model: str
     output: str
-    input_characters: int
-    output_characters: int
+    usage: Usage
 
 
 class Provider(Protocol):
