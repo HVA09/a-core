@@ -1,0 +1,43 @@
+name: TypeScript Mock Gateway PoC
+
+on:
+  pull_request:
+    paths:
+      - "poc/typescript/**"
+      - ".github/workflows/poc-typescript.yml"
+  push:
+    branches:
+      - "feat/mock-model-gateway-poc"
+    paths:
+      - "poc/typescript/**"
+      - ".github/workflows/poc-typescript.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: poc/typescript
+        run: npm install --no-audit --no-fund
+      - name: Build and test
+        working-directory: poc/typescript
+        run: npm test
+      - name: Gateway evaluation harness
+        working-directory: poc/typescript
+        env:
+          EVAL_PROVIDER_LATENCY_MS: "2"
+        run: npm run evaluate
+      - name: Benchmark harness smoke test
+        working-directory: poc/typescript
+        env:
+          BENCH_CONCURRENCY: "4"
+          BENCH_REQUESTS: "40"
+          BENCH_PROVIDER_LATENCY_MS: "1"
+        run: npm run benchmark
