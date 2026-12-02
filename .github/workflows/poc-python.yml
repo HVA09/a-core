@@ -1,0 +1,36 @@
+name: Python Gateway Parity PoC
+
+on:
+  pull_request:
+    paths:
+      - "poc/python/**"
+      - ".github/workflows/poc-python.yml"
+  push:
+    branches:
+      - "feat/python-gateway-parity-poc"
+    paths:
+      - "poc/python/**"
+      - ".github/workflows/poc-python.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests
+        working-directory: poc/python
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+      - name: Run evaluation harness
+        working-directory: poc/python
+        env:
+          PYTHONPATH: src
+          EVAL_PROVIDER_LATENCY_MS: "2"
+        run: python evaluation/run.py
