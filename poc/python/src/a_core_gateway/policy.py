@@ -9,22 +9,29 @@ from .contracts import Caller, GatewayError, Grant, Request
 CONTRACT_VERSION = "2026-12-01"
 
 
+def _non_empty_string(value: object) -> bool:
+    return isinstance(value, str) and len(value) > 0
+
+
 def validate_request(request: Request) -> None:
     if not isinstance(request, Request):
         raise GatewayError("INVALID_REQUEST", "Request does not match the gateway contract")
+
     if (
         request.version != CONTRACT_VERSION
-        or not request.request_id
+        or not _non_empty_string(request.request_id)
         or not isinstance(request.caller, Caller)
         or not isinstance(request.grant, Grant)
-        or not request.caller.service_id
-        or not request.caller.product_id
-        or not request.capability
-        or not request.model
+        or not _non_empty_string(request.caller.service_id)
+        or not _non_empty_string(request.caller.product_id)
+        or not _non_empty_string(request.capability)
+        or not _non_empty_string(request.model)
         or not isinstance(request.prompt, str)
         or not isinstance(request.timeout_ms, int)
+        or isinstance(request.timeout_ms, bool)
         or request.timeout_ms < 1
         or not isinstance(request.max_retries, int)
+        or isinstance(request.max_retries, bool)
         or request.max_retries < 0
     ):
         raise GatewayError("INVALID_REQUEST", "Request does not match the gateway contract")
@@ -32,9 +39,24 @@ def validate_request(request: Request) -> None:
 
 def authorize(request: Request) -> None:
     grant = request.grant
+    expiry = grant.expires_at
+    try:
+        valid_expiry = (
+            isinstance(expiry, (int, float))
+            and not isinstance(expiry, bool)
+            and math.isfinite(expiry)
+        )
+    except (OverflowError, TypeError, ValueError):
+        valid_expiry = False
+
     if (
-        not math.isfinite(grant.expires_at)
-        or grant.expires_at <= time.time()
+        not _non_empty_string(grant.subject)
+        or not isinstance(grant.capabilities, tuple)
+        or not all(_non_empty_string(value) for value in grant.capabilities)
+        or not isinstance(grant.allowed_models, tuple)
+        or not all(_non_empty_string(value) for value in grant.allowed_models)
+        or not valid_expiry
+        or expiry <= time.time()
         or grant.subject != request.caller.service_id
         or request.capability not in grant.capabilities
         or request.model not in grant.allowed_models
