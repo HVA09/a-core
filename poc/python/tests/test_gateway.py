@@ -183,8 +183,61 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.CancelledError):
             await task
 
+    async def test_emits_redacted_metadata_telemetry_on_success(self):
+        events = []
 
+        class Sink:
+            def record(self, event):
+                events.append(event)
 
+        gateway = make_gateway(
+            provider=MockProvider(0, "safe-output"),
+            telemetry=Sink(),
+        )
+        await gateway.invoke(make_request(prompt="private prompt marker"))
+        self.assertEqual(len(events), 1)
+        event = events[0]
+        self.assertEqual(event.event, "gateway.invocation.completed")
+        self.assertEqual(event.outcome, "success")
+        self.assertEqual(event.input_characters, 20)
+        self.assertEqual(event.output_characters, len("safe-output:20"))
+        self.assertFalse(hasattr(event, "prompt"))
+        self.assertFalse(hasattr(event, "grant"))
+        self.assertNotIn("private prompt marker", repr(event))
+
+    async def test_telemetry_sink_failure_does_not_fail_invocation(self):
+        class BrokenSink:
+            def record(self, event):
+                raise RuntimeError("telemetry backend secret")
+
+        gateway = make_gateway(provider=MockProvider(0, "ok"), telemetry=BrokenSink())
+        response = await gateway.invoke(make_request())
+        self.assertEqual(response.output, "mock:5")
+
+    async def test_failure_telemetry_uses_normalized_code_not_raw_provider_error(self):
+        events = []
+
+        class Sink:
+            def record(self, event):
+                events.append(event)
+
+        class FailingProvider:
+            provider_id = "failing-provider"
+
+            async def generate(self, model, prompt):
+                raise GatewayError("PROVIDER_UNAVAILABLE", "secret-bearing provider detail")
+
+        gateway = make_gateway(
+            provider=FailingProvider(),
+            entries=[ModelEntry(MODEL, "failing-provider")],
+            telemetry=Sink(),
+        )
+        with self.assertRaises(GatewayError):
+            await gateway.invoke(make_request())
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].outcome, "failure")
+        self.assertEqual(events[0].error_code, "PROVIDER_UNAVAILABLE")
+        self.assertNotIn("secret-bearing", repr(events[0]))
 
     async def test_cancels_multiple_queued_requests_under_concurrent_load(self):
         both_started = asyncio.Event()
