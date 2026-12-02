@@ -17,6 +17,7 @@ npm test
 - Versioned request/response contracts and normalized gateway errors.
 - Fail-closed caller grant checks for subject binding, finite expiry, capability, and model allowlist.
 - Mock provider adapter boundary.
+- Mandatory authoritative model catalog; unknown, disabled, or provider-mismatched models fail closed.
 - Bounded deadlines, caller cancellation, retry ceiling, and queued cancellation-safe concurrency admission.
 - Request-input isolation under concurrent invocation.
 - Optional metadata-only telemetry interface; prompts, completions, grants, credentials, and raw exception messages are excluded.
@@ -30,7 +31,7 @@ The PoC receives a caller identity and grant as input; it does **not** authentic
 ## Known PoC limitations
 
 - Telemetry is an in-process interface only; there is no exporter, durable queue, metrics backend, or trace propagation.
-- No HTTP server, provider SDK, database, prompt persistence, or deployment configuration is included. The in-memory model catalog is optional only for compatibility with earlier PoC tests; production integrations must require an authoritative catalog.
+- No HTTP server, provider SDK, database, prompt persistence, or deployment configuration is included. The gateway requires an injected authoritative model catalog for every invocation; missing, unknown, disabled, or provider-mismatched entries fail closed.
 - Retry classification is represented by typed mock errors only.
 - No real latency or throughput benchmark is claimed. Benchmarking requires a pinned environment, representative workloads, and repeated runs.
 - No production security review or independent penetration test has been performed.
