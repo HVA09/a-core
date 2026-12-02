@@ -36,7 +36,7 @@ def make_request(**overrides) -> Request:
         "request_id": f"evaluation-{sequence}",
         "caller": Caller("evaluation-runner", "a-core-poc"),
         "capability": "model.invoke",
-        "grant": Grant("evaluation-runner", ("model.invoke",), (MODEL,), ((time.time() + 60) * 1000) * 1000),
+        "grant": Grant("evaluation-runner", ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
         "model": MODEL,
         "input": RequestInput("evaluation prompt"),
         "constraints": RequestConstraints(timeout_ms=1000, max_retries=0),

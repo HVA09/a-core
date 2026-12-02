@@ -27,7 +27,7 @@ def make_request(**overrides) -> Request:
         "request_id": "python-test-1",
         "caller": Caller("a-chat-api", "a-chat"),
         "capability": "model.invoke",
-        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), ((time.time() + 60) * 1000) * 1000),
+        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
         "model": MODEL,
         "input": RequestInput("hello"),
         "constraints": RequestConstraints(timeout_ms=500, max_retries=0),
