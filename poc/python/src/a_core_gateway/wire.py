@@ -13,6 +13,7 @@ from .contracts import (
     RequestInput,
     Response,
     Usage,
+    MAX_SAFE_INTEGER,
 )
 
 
@@ -37,7 +38,7 @@ def _string(value: object, field: str) -> str:
 
 
 def _integer(value: object, field: str, minimum: int) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+    if not isinstance(value, int) or isinstance(value, bool) or value < minimum or value > MAX_SAFE_INTEGER:
         raise GatewayError("INVALID_REQUEST", f"{field} must be an integer >= {minimum}")
     return value
 
