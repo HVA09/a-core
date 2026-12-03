@@ -166,6 +166,28 @@ test("retries only classified transient provider errors and respects retry ceili
   assert.equal(calls, 2);
 });
 
+test("caps retry backoff to the gateway deadline instead of overflowing Node timers", async () => {
+  let calls = 0;
+  const provider: ProviderAdapter = {
+    providerId: "large-retry-delay",
+    async generate() {
+      calls++;
+      if (calls === 1) throw new GatewayError("PROVIDER_UNAVAILABLE", "temporary", true);
+      return { text: "unexpected retry" };
+    }
+  };
+  const gateway = createGateway({
+    provider,
+    maxRetries: 1,
+    retryDelayMs: Number.MAX_SAFE_INTEGER
+  });
+  await assert.rejects(
+    gateway.invoke(request({ constraints: { timeoutMs: 25, maxRetries: 1 } })),
+    (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT"
+  );
+  assert.equal(calls, 1, "an oversized backoff must not be clamped by Node into an immediate retry");
+});
+
 test("defaults to zero retries when request constraints are omitted", async () => {
   let calls = 0;
   const provider: ProviderAdapter = {
@@ -264,6 +286,7 @@ test("rejects invalid gateway retry and timeout configuration", async () => {
     { maxRetries: Number.NaN },
     { maxRetries: -1 },
     { maxTimeoutMs: Number.POSITIVE_INFINITY },
+    { maxTimeoutMs: 2_147_483_648 },
     { maxTimeoutMs: 0 },
     { retryDelayMs: Number.NaN },
     { retryDelayMs: -1 }
