@@ -9,6 +9,21 @@ import { authorize } from "./policy";
 import { GatewayTelemetry } from "./telemetry";
 import { ModelCatalog } from "./model-catalog";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasExactKeys(
+  value: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = []
+): boolean {
+  const keys = Object.keys(value);
+  const allowed = new Set([...required, ...optional]);
+  return required.every(key => Object.prototype.hasOwnProperty.call(value, key)) &&
+    keys.every(key => allowed.has(key));
+}
+
 interface Waiter {
   signal: AbortSignal;
   resolve: (release: () => void) => void;
@@ -276,22 +291,32 @@ export class ModelGateway {
   }
 
   private validate(request: GatewayRequest): void {
+    const candidate = request as unknown;
     if (
-      !request ||
-      request.version !== "2026-12-01" ||
-      typeof request.requestId !== "string" || request.requestId.length === 0 ||
-      !request.caller ||
-      typeof request.capability !== "string" || request.capability.length === 0 ||
-      typeof request.model !== "string" || request.model.length === 0 ||
-      typeof request.input?.prompt !== "string" ||
-      (request.constraints !== undefined && (
-        !request.constraints ||
-        typeof request.constraints !== "object" ||
-        Array.isArray(request.constraints) ||
-        (request.constraints.timeoutMs !== undefined &&
-          (!Number.isSafeInteger(request.constraints.timeoutMs) || request.constraints.timeoutMs < 1)) ||
-        (request.constraints.maxRetries !== undefined &&
-          (!Number.isSafeInteger(request.constraints.maxRetries) || request.constraints.maxRetries < 0))
+      !isRecord(candidate) ||
+      !hasExactKeys(candidate, [
+        "version", "requestId", "caller", "capability", "grant", "model", "input"
+      ], ["constraints"]) ||
+      candidate.version !== "2026-12-01" ||
+      typeof candidate.requestId !== "string" || candidate.requestId.length === 0 ||
+      !isRecord(candidate.caller) ||
+      !hasExactKeys(candidate.caller, ["serviceId", "productId"]) ||
+      !isRecord(candidate.grant) ||
+      !hasExactKeys(candidate.grant, [
+        "subject", "capabilities", "allowedModels", "expiresAt"
+      ]) ||
+      !isRecord(candidate.input) ||
+      !hasExactKeys(candidate.input, ["prompt"]) ||
+      typeof candidate.capability !== "string" || candidate.capability.length === 0 ||
+      typeof candidate.model !== "string" || candidate.model.length === 0 ||
+      typeof candidate.input.prompt !== "string" ||
+      (candidate.constraints !== undefined && (
+        !isRecord(candidate.constraints) ||
+        !hasExactKeys(candidate.constraints, [], ["timeoutMs", "maxRetries"]) ||
+        (candidate.constraints.timeoutMs !== undefined &&
+          (!Number.isSafeInteger(candidate.constraints.timeoutMs) || (candidate.constraints.timeoutMs as number) < 1)) ||
+        (candidate.constraints.maxRetries !== undefined &&
+          (!Number.isSafeInteger(candidate.constraints.maxRetries) || (candidate.constraints.maxRetries as number) < 0))
       ))
     ) {
       throw new GatewayError("INVALID_REQUEST", "Request does not match the gateway contract");
