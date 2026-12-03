@@ -25,13 +25,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         working-directory: poc/typescript
-        run: npm install --no-audit --no-fund
-      - name: Preserve generated npm lockfile for reproducible installs
-        uses: actions/upload-artifact@v4
-        with:
-          name: typescript-npm-lockfile-bootstrap
-          path: poc/typescript/package-lock.json
-          retention-days: 1
+        run: npm ci --no-audit --no-fund
       - name: Build and test
         working-directory: poc/typescript
         run: npm test
