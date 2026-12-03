@@ -24,6 +24,8 @@ function hasExactKeys(
     keys.every(key => allowed.has(key));
 }
 
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
 interface Waiter {
   signal: AbortSignal;
   resolve: (release: () => void) => void;
@@ -112,7 +114,7 @@ export class ModelGateway {
     const maxRetries = options.maxRetries ?? 1;
     const retryDelayMs = options.retryDelayMs ?? 20;
     if (
-      !Number.isSafeInteger(maxTimeoutMs) || maxTimeoutMs < 1 ||
+      !Number.isSafeInteger(maxTimeoutMs) || maxTimeoutMs < 1 || maxTimeoutMs > MAX_TIMER_DELAY_MS ||
       !Number.isSafeInteger(maxRetries) || maxRetries < 0 ||
       !Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0
     ) {
@@ -191,7 +193,11 @@ export class ModelGateway {
               ? error
               : new GatewayError("PROVIDER_UNAVAILABLE", "Provider request failed");
           }
-          await this.delay(this.retryDelayMs * (2 ** attempt), signal);
+          const backoffMs = Math.min(
+            this.retryDelayMs * (2 ** Math.min(attempt, 31)),
+            this.maxTimeoutMs
+          );
+          await this.delay(backoffMs, signal);
         }
       }
     } catch (error) {
