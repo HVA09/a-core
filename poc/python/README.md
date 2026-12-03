@@ -44,8 +44,8 @@ GitHub Actions runs the unit tests, seven evaluation scenarios, and benchmark sm
 
 ## Cross-runtime contract alignment
 
-The Python dataclasses model the same logical request/response nesting as TypeScript: `input.prompt`, optional constraints, and nested usage. Python uses snake_case field names; an explicit JSON/camelCase serializer is not yet implemented, so this is not yet a complete wire-level contract.
+The Python dataclasses use idiomatic snake_case internally. `a_core_gateway.wire` now provides strict JSON dictionary/string serialization and deserialization using the TypeScript camelCase contract: `requestId`, `caller.serviceId`, `grant.allowedModels`, `grant.expiresAt`, `input.prompt`, optional `constraints.timeoutMs/maxRetries`, and `usage.inputCharacters/outputCharacters`. Unknown/missing fields, invalid primitive types, booleans used as numbers, non-finite expiry values, and malformed JSON fail closed with `GatewayError(INVALID_REQUEST)`. The wire tests verify request/response round trips and exact field names.
 
 Grant expiry uses Unix epoch milliseconds in both implementations. Caller cancellation is normalized to `GatewayError(CANCELLED)`. The gateway enforces deadlines independently of provider cooperation and retains its concurrency slot until a provider task that suppresses cancellation actually settles. Regression tests cover both non-cooperative deadline expiry and caller cancellation. Python requests provider cancellation through `asyncio.Task.cancel()` rather than a TypeScript `AbortSignal`; the provider adapter method signatures are therefore runtime-specific.
 
-The latest CI run validates 28 unit tests, seven evaluation scenarios, and the benchmark smoke test. The latest CodeQL run completed successfully with zero SARIF results. These checks validate the current mock-only PoC; they do not establish production readiness or decision-grade performance.
+The CI suite now includes the gateway behavior and wire-contract tests, seven evaluation scenarios, and the benchmark smoke test. These checks validate the current mock-only PoC; they do not establish production readiness or decision-grade performance.
