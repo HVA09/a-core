@@ -243,8 +243,9 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(gateway.invoke(make_request()))
         await asyncio.sleep(0.005)
         task.cancel()
-        with self.assertRaises(asyncio.CancelledError):
+        with self.assertRaises(GatewayError) as caught:
             await task
+        self.assertEqual(caught.exception.code, "CANCELLED")
 
     async def test_emits_redacted_metadata_telemetry_on_success(self):
         events = []
@@ -282,8 +283,9 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(gateway.invoke(make_request()))
         await asyncio.sleep(0.005)
         task.cancel()
-        with self.assertRaises(asyncio.CancelledError):
+        with self.assertRaises(GatewayError) as caught:
             await task
+        self.assertEqual(caught.exception.code, "CANCELLED")
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0].outcome, "failure")
         self.assertEqual(events[0].error_code, "CANCELLED")
@@ -359,15 +361,105 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             for index in range(3)
         ]
         survivor = asyncio.create_task(gateway.invoke(make_request(request_id="load-survivor")))
+        await asyncio.sleep(0)
         for task in cancelled:
             task.cancel()
 
         results = await asyncio.gather(*cancelled, return_exceptions=True)
-        self.assertTrue(all(isinstance(result, asyncio.CancelledError) for result in results))
+        self.assertTrue(all(isinstance(result, GatewayError) and result.code == "CANCELLED" for result in results))
         release_active.set()
         await asyncio.gather(first, second, survivor)
         self.assertEqual(provider.calls, 3)
         self.assertEqual(provider.active, 0)
+
+
+    async def test_non_cooperative_provider_retains_slot_after_deadline(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        class NonCooperativeProvider:
+            provider_id = "non-cooperative-timeout"
+
+            def __init__(self):
+                self.calls = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                if self.calls == 1:
+                    started.set()
+                    try:
+                        await release.wait()
+                    except asyncio.CancelledError:
+                        await release.wait()
+                return "ok"
+
+        provider = NonCooperativeProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, provider.provider_id)],
+            max_concurrency=1,
+        )
+        with self.assertRaises(GatewayError) as caught:
+            await gateway.invoke(make_request(
+                constraints=RequestConstraints(timeout_ms=15, max_retries=0)
+            ))
+        self.assertEqual(caught.exception.code, "TIMEOUT")
+        await started.wait()
+
+        queued = asyncio.create_task(gateway.invoke(make_request(
+            request_id="after-non-cooperative-timeout",
+            constraints=RequestConstraints(timeout_ms=500, max_retries=0),
+        )))
+        await asyncio.sleep(0.02)
+        self.assertEqual(provider.calls, 1, "queued work must not bypass active provider work")
+        release.set()
+        response = await queued
+        self.assertEqual(response.output, "ok")
+        self.assertEqual(provider.calls, 2)
+
+    async def test_caller_cancellation_is_typed_and_retains_slot_until_provider_settles(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        class NonCooperativeProvider:
+            provider_id = "non-cooperative-cancel"
+
+            def __init__(self):
+                self.calls = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                if self.calls == 1:
+                    started.set()
+                    try:
+                        await release.wait()
+                    except asyncio.CancelledError:
+                        await release.wait()
+                return "ok"
+
+        provider = NonCooperativeProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, provider.provider_id)],
+            max_concurrency=1,
+        )
+        active = asyncio.create_task(gateway.invoke(make_request()))
+        await started.wait()
+        active.cancel()
+        with self.assertRaises(GatewayError) as caught:
+            await active
+        self.assertEqual(caught.exception.code, "CANCELLED")
+
+        queued = asyncio.create_task(gateway.invoke(make_request(
+            request_id="after-non-cooperative-cancel",
+            constraints=RequestConstraints(timeout_ms=500, max_retries=0),
+        )))
+        await asyncio.sleep(0.02)
+        self.assertEqual(provider.calls, 1, "cancelled provider work must retain its slot")
+        release.set()
+        response = await queued
+        self.assertEqual(response.output, "ok")
+        self.assertEqual(provider.calls, 2)
 
 
 class CatalogTests(unittest.TestCase):
