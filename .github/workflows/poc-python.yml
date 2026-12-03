@@ -37,7 +37,7 @@ jobs:
         if: steps.detect.outputs.has_sources == 'true'
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12.10"
 
       - name: Run unit tests
         if: steps.detect.outputs.has_sources == 'true'
