@@ -475,3 +475,27 @@ test("cancels multiple queued requests safely under concurrent load", async () =
   assert.equal(calls, 3);
   assert.equal(active, 0);
 });
+
+
+test("rejects unknown fields at every request contract boundary", async () => {
+  let calls = 0;
+  const provider: ProviderAdapter = {
+    providerId: "strict-shape-validation",
+    async generate() { calls++; return { text: "unexpected" }; }
+  };
+  const gateway = createGateway({ provider });
+  const malformed: unknown[] = [
+    { ...request(), unexpected: true },
+    { ...request(), caller: { ...request().caller, tenant: "extra" } },
+    { ...request(), grant: { ...request().grant, issuer: "extra" } },
+    { ...request(), input: { ...request().input, context: "extra" } },
+    { ...request(), constraints: { timeoutMs: 100, maxRetries: 0, priority: 1 } }
+  ];
+  for (const candidate of malformed) {
+    await assert.rejects(
+      gateway.invoke(candidate as GatewayRequest),
+      (error: unknown) => error instanceof GatewayError && error.code === "INVALID_REQUEST"
+    );
+  }
+  assert.equal(calls, 0);
+});
