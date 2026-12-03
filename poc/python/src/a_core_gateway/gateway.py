@@ -61,42 +61,81 @@ class ModelGateway:
         constraints = request.constraints or RequestConstraints()
         prompt = request.input.prompt
         started_at = time.perf_counter()
+        loop = asyncio.get_running_loop()
         timeout_ms = min(constraints.timeout_ms, self._max_timeout_ms)
+        deadline = loop.time() + timeout_ms / 1000
         retries = min(constraints.max_retries, self._max_retries)
         attempts = 0
         output_characters = 0
         outcome = "failure"
         error_code: str | None = None
+        slot_acquired = False
+        slot_released = False
+        provider_task: asyncio.Task[str] | None = None
+
+        def release_slot() -> None:
+            nonlocal slot_released
+            if slot_acquired and not slot_released:
+                slot_released = True
+                self._semaphore.release()
+
         try:
-            async with asyncio.timeout(timeout_ms / 1000):
-                async with self._semaphore:
-                    for attempt in range(retries + 1):
-                        attempts += 1
-                        try:
-                            output = await self._provider.generate(request.model, prompt)
-                            if not isinstance(output, str):
-                                raise GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response")
-                            output_characters = len(output)
-                            outcome = "success"
-                            return Response(
-                                request_id=request.request_id,
-                                model=request.model,
-                                output=output,
-                                usage=Usage(
-                                    input_characters=len(prompt),
-                                    output_characters=output_characters,
-                                ),
-                            )
-                        except GatewayError as error:
-                            if not error.retryable or attempt >= retries:
-                                raise
-                            await asyncio.sleep((self._retry_delay_ms / 1000) * (2**attempt))
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                raise TimeoutError
+            await asyncio.wait_for(self._semaphore.acquire(), timeout=remaining)
+            slot_acquired = True
+
+            for attempt in range(retries + 1):
+                attempts += 1
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    raise TimeoutError
+
+                provider_task = asyncio.create_task(self._provider.generate(request.model, prompt))
+                done, _ = await asyncio.wait({provider_task}, timeout=remaining)
+                if not done:
+                    raise TimeoutError
+
+                try:
+                    output = provider_task.result()
+                except asyncio.CancelledError as error:
+                    provider_task = None
+                    raise GatewayError(
+                        "PROVIDER_UNAVAILABLE", "Provider operation was cancelled"
+                    ) from error
+                except GatewayError as error:
+                    provider_task = None
+                    if not error.retryable or attempt >= retries:
+                        raise
+                    remaining = deadline - loop.time()
+                    if remaining <= 0:
+                        raise TimeoutError from error
+                    delay = (self._retry_delay_ms / 1000) * (2**attempt)
+                    await asyncio.wait_for(asyncio.sleep(delay), timeout=remaining)
+                    continue
+                provider_task = None
+
+                if not isinstance(output, str):
+                    raise GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response")
+                output_characters = len(output)
+                outcome = "success"
+                return Response(
+                    request_id=request.request_id,
+                    model=request.model,
+                    output=output,
+                    usage=Usage(
+                        input_characters=len(prompt),
+                        output_characters=output_characters,
+                    ),
+                )
+
         except TimeoutError as error:
             error_code = "TIMEOUT"
             raise GatewayError("TIMEOUT", "Gateway deadline exceeded") from error
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as error:
             error_code = "CANCELLED"
-            raise
+            raise GatewayError("CANCELLED", "Caller cancelled the request") from error
         except GatewayError as error:
             error_code = error.code
             raise
@@ -104,6 +143,13 @@ class ModelGateway:
             error_code = "PROVIDER_UNAVAILABLE"
             raise GatewayError("PROVIDER_UNAVAILABLE", "Provider request failed") from error
         finally:
+            if provider_task is not None and not provider_task.done():
+                provider_task.cancel()
+                # Keep the concurrency slot until non-cooperative provider work settles.
+                provider_task.add_done_callback(lambda _task: release_slot())
+            else:
+                release_slot()
+
             self._record_telemetry(
                 GatewayTelemetryEvent(
                     event="gateway.invocation.completed",
