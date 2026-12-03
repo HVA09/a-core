@@ -33,7 +33,7 @@ const provider = {
       signal.addEventListener("abort", onAbort, { once: true });
       if (signal.aborted) onAbort();
     });
-    return { text: "synthetic-output" };
+    return { text: `synthetic-output:${_input.prompt.length}` };
   }
 };
 
