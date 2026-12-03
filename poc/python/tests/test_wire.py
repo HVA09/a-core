@@ -20,7 +20,6 @@ from a_core_gateway import (
     response_from_json,
     response_to_dict,
     response_to_json,
-    MAX_SAFE_INTEGER,
 )
 
 
@@ -111,7 +110,7 @@ class RequestWireTests(unittest.TestCase):
     def test_rejects_integer_constraints_outside_javascript_safe_range(self):
         for field in ("timeoutMs", "maxRetries"):
             wire = request_to_dict(sample_request())
-            wire["constraints"][field] = MAX_SAFE_INTEGER + 1
+            wire["constraints"][field] = 9_007_199_254_740_992
             with self.subTest(field=field):
                 with self.assertRaises(GatewayError):
                     request_from_dict(wire)
