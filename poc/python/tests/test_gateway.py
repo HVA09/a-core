@@ -156,6 +156,21 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             await gateway.invoke(make_request(constraints=RequestConstraints(timeout_ms=5)))
         self.assertEqual(caught.exception.code, "TIMEOUT")
 
+    async def test_provider_timeout_exception_is_not_gateway_deadline(self):
+        class ProviderTimeout:
+            provider_id = "provider-timeout"
+
+            async def generate(self, model, prompt):
+                raise TimeoutError("provider-side timeout")
+
+        gateway = make_gateway(
+            provider=ProviderTimeout(),
+            entries=[ModelEntry(MODEL, "provider-timeout")],
+        )
+        with self.assertRaises(GatewayError) as caught:
+            await gateway.invoke(make_request())
+        self.assertEqual(caught.exception.code, "PROVIDER_UNAVAILABLE")
+
     async def test_retries_only_retryable_provider_errors(self):
         class FlakyProvider:
             provider_id = "flaky"
