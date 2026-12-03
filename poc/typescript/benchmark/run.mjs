@@ -7,13 +7,16 @@ const { StaticModelCatalog } = require("../dist/src/model-catalog.js");
 const concurrency = Number(process.env.BENCH_CONCURRENCY ?? 8);
 const requests = Number(process.env.BENCH_REQUESTS ?? 250);
 const simulatedLatencyMs = Number(process.env.BENCH_PROVIDER_LATENCY_MS ?? 2);
+const promptCharacters = Number(process.env.BENCH_PROMPT_CHARS ?? 26);
 
-if (!Number.isInteger(concurrency) || concurrency < 1 ||
-    !Number.isInteger(requests) || requests < 1 ||
-    !Number.isFinite(simulatedLatencyMs) || simulatedLatencyMs < 0) {
+if (!Number.isSafeInteger(concurrency) || concurrency < 1 ||
+    !Number.isSafeInteger(requests) || requests < 1 ||
+    !Number.isFinite(simulatedLatencyMs) || simulatedLatencyMs < 0 ||
+    !Number.isSafeInteger(promptCharacters) || promptCharacters < 0) {
   throw new Error("Invalid benchmark configuration");
 }
 
+const prompt = "x".repeat(promptCharacters);
 const provider = {
   providerId: "synthetic-delay",
   async generate(_input, signal) {
@@ -47,7 +50,7 @@ function makeRequest(index) {
       expiresAt: Date.now() + 60_000
     },
     model: "synthetic-model",
-    input: { prompt: "synthetic benchmark input" },
+    input: { prompt },
     constraints: { timeoutMs: 30_000, maxRetries: 0 }
   };
 }
@@ -64,26 +67,42 @@ const catalog = new StaticModelCatalog([{
 }]);
 const gateway = new ModelGateway({ provider, catalog, maxConcurrency: concurrency, maxTimeoutMs: 30_000, maxRetries: 0 });
 const latencies = [];
+const failures = [];
 let completed = 0;
-const memoryBefore = process.memoryUsage().rss;
 const started = performance.now();
 
 await Promise.all(Array.from({ length: requests }, async (_, index) => {
   const request = makeRequest(index);
   const requestStarted = performance.now();
-  await gateway.invoke(request);
-  latencies.push(performance.now() - requestStarted);
-  completed++;
+  try {
+    await gateway.invoke(request);
+    completed++;
+  } catch (error) {
+    failures.push({
+      requestId: request.requestId,
+      errorCode: error instanceof Error && "code" in error ? String(error.code) : "UNEXPECTED_ERROR"
+    });
+  } finally {
+    latencies.push(performance.now() - requestStarted);
+  }
 }));
 
 const durationMs = performance.now() - started;
-const memoryAfter = process.memoryUsage().rss;
 const report = {
-  benchmark: "A Core mock gateway synthetic-delay benchmark",
+  schemaVersion: "1.0",
+  benchmark: "A Core TypeScript mock gateway synthetic-delay benchmark",
   warning: "Synthetic provider only. Not a real-provider, production-capacity, or deployment benchmark.",
-  configuration: { concurrency, requests, simulatedLatencyMs },
+  runtime: { name: "node", version: process.version, platform: process.platform, architecture: process.arch },
+  configuration: {
+    concurrency,
+    requests,
+    simulatedLatencyMs,
+    promptCharacters
+  },
   results: {
+    attempted: requests,
     completed,
+    errorCount: failures.length,
     durationMs: Number(durationMs.toFixed(2)),
     throughputRequestsPerSecond: Number((completed / (durationMs / 1000)).toFixed(2)),
     latencyMs: {
@@ -92,8 +111,9 @@ const report = {
       p99: Number(percentile(latencies, 0.99).toFixed(2)),
       max: Number(Math.max(...latencies).toFixed(2))
     },
-    rssDeltaBytes: memoryAfter - memoryBefore
+    failures
   }
 };
 
 process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+if (completed !== requests) process.exitCode = 1;
