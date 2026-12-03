@@ -16,11 +16,16 @@ from .contracts import (
 )
 
 
-def _object(value: object, required: set[str], optional: set[str] = set()) -> dict[str, Any]:
+def _object(
+    value: object,
+    required: set[str],
+    optional: set[str] | None = None,
+) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise GatewayError("INVALID_REQUEST", "Wire value must be a JSON object")
     keys = set(value)
-    if not required.issubset(keys) or not keys.issubset(required | optional):
+    allowed = required | (optional or set())
+    if not required.issubset(keys) or not keys.issubset(allowed):
         raise GatewayError("INVALID_REQUEST", "Wire object has missing or unknown fields")
     return value
 
@@ -143,7 +148,10 @@ def response_from_dict(value: object) -> Response:
 
 
 def request_to_json(request: Request) -> str:
-    return json.dumps(request_to_dict(request), separators=(",", ":"), allow_nan=False)
+    try:
+        return json.dumps(request_to_dict(request), separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as error:
+        raise GatewayError("INVALID_REQUEST", "Request cannot be represented as valid JSON") from error
 
 
 def request_from_json(value: str) -> Request:
@@ -155,7 +163,10 @@ def request_from_json(value: str) -> Request:
 
 
 def response_to_json(response: Response) -> str:
-    return json.dumps(response_to_dict(response), separators=(",", ":"), allow_nan=False)
+    try:
+        return json.dumps(response_to_dict(response), separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as error:
+        raise GatewayError("INVALID_REQUEST", "Response cannot be represented as valid JSON") from error
 
 
 def response_from_json(value: str) -> Response:
