@@ -20,6 +20,7 @@ from a_core_gateway import (
     response_from_json,
     response_to_dict,
     response_to_json,
+    MAX_SAFE_INTEGER,
 )
 
 
@@ -106,6 +107,14 @@ class RequestWireTests(unittest.TestCase):
         wire["caller"]["tenant"] = "extra"
         with self.assertRaises(GatewayError):
             request_from_dict(wire)
+
+    def test_rejects_integer_constraints_outside_javascript_safe_range(self):
+        for field in ("timeoutMs", "maxRetries"):
+            wire = request_to_dict(sample_request())
+            wire["constraints"][field] = MAX_SAFE_INTEGER + 1
+            with self.subTest(field=field):
+                with self.assertRaises(GatewayError):
+                    request_from_dict(wire)
 
     def test_rejects_boolean_numeric_constraints(self):
         wire = request_to_dict(sample_request())
