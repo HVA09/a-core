@@ -19,6 +19,8 @@ python evaluation/run.py
 - Fail-closed subject, capability, expiry, and model allowlist checks; grant expiry uses Unix epoch milliseconds in both implementations.
 - Static model catalog with enabled-state and provider mapping enforcement.
 - Async provider adapter boundary, bounded concurrency, deadline, cancellation propagation, and retry ceiling.
+- Gateway timeout configuration is capped at Node.js's portable timer limit (2,147,483,647 ms); exponential retry backoff saturates at the configured gateway timeout.
+- Provider-raised `TimeoutError` is normalized as `PROVIDER_UNAVAILABLE`, distinct from the gateway's own `TIMEOUT` deadline.
 - Shared Gateway error-code contract aligned with TypeScript.
 - Optional metadata-only telemetry parity with TypeScript: request/caller/model/provider identifiers, outcome, duration, attempts, character counts, and normalized error code only.
 - Telemetry sink failures are isolated from invocation outcomes; prompts, completions, grants, credentials, and raw provider exception text are excluded.
