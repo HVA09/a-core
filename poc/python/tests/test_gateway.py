@@ -48,6 +48,22 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.output, "mock:5")
         self.assertEqual(response.usage.input_characters, 5)
 
+    async def test_rejects_gateway_limits_outside_javascript_safe_range(self):
+        for key in ("max_concurrency", "max_timeout_ms", "max_retries", "retry_delay_ms"):
+            with self.subTest(key=key):
+                with self.assertRaises(GatewayError):
+                    make_gateway(**{key: 9_007_199_254_740_992})
+
+    async def test_rejects_request_constraints_outside_javascript_safe_range(self):
+        for constraints in (
+            RequestConstraints(timeout_ms=9_007_199_254_740_992),
+            RequestConstraints(max_retries=9_007_199_254_740_992),
+        ):
+            with self.subTest(constraints=constraints):
+                with self.assertRaises(GatewayError) as caught:
+                    await make_gateway().invoke(make_request(constraints=constraints))
+                self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
     async def test_rejects_invalid_gateway_limit_types(self):
         invalid_limits = (
             {"max_concurrency": True},
