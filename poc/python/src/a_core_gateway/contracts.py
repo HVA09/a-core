@@ -5,6 +5,7 @@ from typing import Literal, Protocol
 
 
 MAX_SAFE_INTEGER = 9_007_199_254_740_991
+MAX_TIMER_DELAY_MS = 2_147_483_647
 
 
 GatewayErrorCode = Literal[
