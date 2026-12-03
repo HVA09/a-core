@@ -12,6 +12,7 @@ from .contracts import (
     Response,
     Usage,
     MAX_SAFE_INTEGER,
+    MAX_TIMER_DELAY_MS,
 )
 from .policy import authorize, validate_request
 from .telemetry import GatewayTelemetry, GatewayTelemetryEvent
@@ -37,7 +38,7 @@ class ModelGateway:
             or not isinstance(max_timeout_ms, int)
             or isinstance(max_timeout_ms, bool)
             or max_timeout_ms < 1
-            or max_timeout_ms > MAX_SAFE_INTEGER
+            or max_timeout_ms > MAX_TIMER_DELAY_MS
             or not isinstance(max_retries, int)
             or isinstance(max_retries, bool)
             or max_retries < 0
@@ -116,7 +117,11 @@ class ModelGateway:
                     remaining = deadline - loop.time()
                     if remaining <= 0:
                         raise TimeoutError from error
-                    delay = (self._retry_delay_ms / 1000) * (2**attempt)
+                    backoff_ms = min(
+                        self._retry_delay_ms * (2 ** min(attempt, 31)),
+                        self._max_timeout_ms,
+                    )
+                    delay = backoff_ms / 1000
                     await asyncio.wait_for(asyncio.sleep(delay), timeout=remaining)
                     continue
                 provider_task = None
