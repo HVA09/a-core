@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 
+MAX_SAFE_INTEGER = 9_007_199_254_740_991
+
+
 GatewayErrorCode = Literal[
     "INVALID_REQUEST",
     "POLICY_DENIED",
