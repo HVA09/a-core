@@ -43,6 +43,29 @@ def read_cpu_model() -> str | None:
     return None
 
 
+def read_memory_limit_bytes() -> int | None:
+    for candidate in (Path("/sys/fs/cgroup/memory.max"), Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")):
+        try:
+            raw = candidate.read_text().strip()
+            if raw != "max":
+                value = int(raw)
+                if value < (1 << 60):
+                    return value
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def read_cpu_quota_cores() -> float | None:
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota == "max":
+            return None
+        return round(int(quota) / int(period), 3)
+    except (OSError, ValueError, ZeroDivisionError):
+        return None
+
+
 def read_memory_total_bytes() -> int | None:
     try:
         for line in Path("/proc/meminfo").read_text().splitlines():
@@ -116,6 +139,9 @@ def environment_manifest(root: Path, python_repo: Path) -> dict[str, Any]:
             "cpuModel": read_cpu_model(),
             "logicalCores": os.cpu_count(),
             "memoryTotalBytes": read_memory_total_bytes(),
+            "memoryLimitBytes": read_memory_limit_bytes(),
+            "cpuQuotaCores": read_cpu_quota_cores(),
+            "backgroundLoad": "Shared-hosted runner; external background load is not directly measurable.",
             "osRelease": read_os_release(),
         },
         "runtimeVersions": {
@@ -127,6 +153,10 @@ def environment_manifest(root: Path, python_repo: Path) -> dict[str, Any]:
             "typescriptLockfileSha256": sha256_file(ts_root / "package-lock.json"),
             "pythonDependencies": "standard library only",
             "benchmarkProfiler": "/usr/bin/time -v",
+        },
+        "runtimeCommands": {
+            "typescript": "node poc/typescript/benchmark/run.mjs",
+            "python": "python poc/python/benchmark/run.py",
         },
         "sourceShas": {
             "typescript": git_sha(root),
@@ -205,6 +235,7 @@ def run_trial(
             f"{runtime} did not complete the full workload; see {stdout_path}"
         )
 
+    result["errorRate"] = (result.get("errorCount", 0) / result.get("attempted", 1))
     return {
         "runtime": runtime,
         "phase": phase,
@@ -279,12 +310,13 @@ def main() -> int:
         "mode": "smoke" if args.smoke else "full",
         "decisionGrade": False,
         "decisionGradeNote": "This run uses a GitHub-hosted shared runner; treat measurements as provisional until repeated on a dedicated, pinned runner.",
+        "measurementBoundary": "Each trial starts a fresh process. In-process gateway latency/throughput excludes process startup; GNU time CPU and peak RSS include process startup and the full process lifetime.",
         "configuration": {
             "warmupsPerRuntimePerProfile": warmups,
             "measuredRunsPerRuntimePerProfile": measured_runs,
             "requestsPerRun": requests,
             "providerLatencyMs": args.provider_latency_ms,
-            "promptSizes": [size for size, _ in profiles],
+            "promptSizes": sorted({size for size, _ in profiles}),
             "concurrencyLevels": sorted({concurrency for _, concurrency in profiles}),
             "randomSeed": args.seed,
             "runtimeOrderRandomizedPerTrial": True,
