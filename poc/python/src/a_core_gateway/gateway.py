@@ -110,6 +110,11 @@ class ModelGateway:
                     raise GatewayError(
                         "PROVIDER_UNAVAILABLE", "Provider operation was cancelled"
                     ) from error
+                except TimeoutError as error:
+                    provider_task = None
+                    raise GatewayError(
+                        "PROVIDER_UNAVAILABLE", "Provider request failed"
+                    ) from error
                 except GatewayError as error:
                     provider_task = None
                     if not error.retryable or attempt >= retries:
