@@ -11,6 +11,7 @@ from .contracts import (
     RequestConstraints,
     Response,
     Usage,
+    MAX_SAFE_INTEGER,
 )
 from .policy import authorize, validate_request
 from .telemetry import GatewayTelemetry, GatewayTelemetryEvent
@@ -32,15 +33,19 @@ class ModelGateway:
             not isinstance(max_concurrency, int)
             or isinstance(max_concurrency, bool)
             or max_concurrency < 1
+            or max_concurrency > MAX_SAFE_INTEGER
             or not isinstance(max_timeout_ms, int)
             or isinstance(max_timeout_ms, bool)
             or max_timeout_ms < 1
+            or max_timeout_ms > MAX_SAFE_INTEGER
             or not isinstance(max_retries, int)
             or isinstance(max_retries, bool)
             or max_retries < 0
+            or max_retries > MAX_SAFE_INTEGER
             or not isinstance(retry_delay_ms, int)
             or isinstance(retry_delay_ms, bool)
             or retry_delay_ms < 0
+            or retry_delay_ms > MAX_SAFE_INTEGER
         ):
             raise GatewayError("INVALID_REQUEST", "Gateway limits are invalid")
         self._provider = provider
