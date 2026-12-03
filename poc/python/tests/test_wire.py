@@ -126,6 +126,11 @@ class RequestWireTests(unittest.TestCase):
                 with self.assertRaises(GatewayError):
                     request_from_dict(wire)
 
+    def test_serializer_rejects_non_finite_expiry(self):
+        request = sample_request(grant=Grant("a-chat-api", ("model.invoke",), ("mock-small",), float("nan")))
+        with self.assertRaises(GatewayError):
+            request_to_json(request)
+
     def test_rejects_malformed_json(self):
         for malformed in ("{", "null", "[]"):
             with self.subTest(malformed=malformed):
