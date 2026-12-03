@@ -54,6 +54,10 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GatewayError):
                     make_gateway(**{key: 9_007_199_254_740_992})
 
+    async def test_rejects_gateway_timeout_above_javascript_timer_limit(self):
+        with self.assertRaises(GatewayError):
+            make_gateway(max_timeout_ms=2_147_483_648)
+
     async def test_rejects_request_constraints_outside_javascript_safe_range(self):
         for constraints in (
             RequestConstraints(timeout_ms=9_007_199_254_740_992),
@@ -180,6 +184,33 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(value=value):
                 with self.assertRaises(GatewayError):
                     make_gateway(retry_delay_ms=value)
+
+    async def test_caps_large_retry_backoff_to_gateway_deadline(self):
+        class RetryableProvider:
+            provider_id = "large-retry-delay"
+
+            def __init__(self):
+                self.calls = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                if self.calls == 1:
+                    raise GatewayError("PROVIDER_UNAVAILABLE", "temporary", retryable=True)
+                return "unexpected retry"
+
+        provider = RetryableProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, provider.provider_id)],
+            max_retries=1,
+            retry_delay_ms=9_007_199_254_740_991,
+        )
+        with self.assertRaises(GatewayError) as caught:
+            await gateway.invoke(make_request(
+                constraints=RequestConstraints(timeout_ms=25, max_retries=1)
+            ))
+        self.assertEqual(caught.exception.code, "TIMEOUT")
+        self.assertEqual(provider.calls, 1)
 
     async def test_request_defaults_to_zero_retries_even_when_gateway_ceiling_is_higher(self):
         class RetryableProvider:
