@@ -10,6 +10,7 @@ from .contracts import (
     Request,
     RequestConstraints,
     RequestInput,
+    MAX_SAFE_INTEGER,
 )
 
 
@@ -43,9 +44,11 @@ def validate_request(request: Request) -> None:
         or not isinstance(constraints.timeout_ms, int)
         or isinstance(constraints.timeout_ms, bool)
         or constraints.timeout_ms < 1
+        or constraints.timeout_ms > MAX_SAFE_INTEGER
         or not isinstance(constraints.max_retries, int)
         or isinstance(constraints.max_retries, bool)
         or constraints.max_retries < 0
+        or constraints.max_retries > MAX_SAFE_INTEGER
     ):
         raise GatewayError("INVALID_REQUEST", "Request does not match the gateway contract")
 
