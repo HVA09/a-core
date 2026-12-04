@@ -256,6 +256,54 @@ test("cancels a queued request without consuming a concurrency slot", async () =
   assert.equal(calls, 1);
 });
 
+test("cancels multiple queued requests under concurrent load without blocking a survivor", async () => {
+  let active = 0;
+  let calls = 0;
+  let markBothStarted!: () => void;
+  let releaseActive!: () => void;
+  const bothStarted = new Promise<void>(resolve => { markBothStarted = resolve; });
+  const activeGate = new Promise<void>(resolve => { releaseActive = resolve; });
+  const provider: ProviderAdapter = {
+    providerId: "cancellation-load",
+    async generate() {
+      calls++;
+      active++;
+      if (active === 2) markBothStarted();
+      try {
+        await activeGate;
+        return { text: "ok" };
+      } finally {
+        active--;
+      }
+    }
+  };
+  const gateway = createGateway({ provider, maxConcurrency: 2 });
+  const first = gateway.invoke(request({ requestId: "load-first" }));
+  const second = gateway.invoke(request({ requestId: "load-second" }));
+  await bothStarted;
+
+  const controllers = [new AbortController(), new AbortController(), new AbortController()];
+  const cancelled = controllers.map((controller, index) =>
+    gateway.invoke(request({ requestId: `load-cancel-${index}` }), controller.signal)
+  );
+  const survivor = gateway.invoke(request({ requestId: "load-survivor" }));
+  await wait(5);
+  for (const controller of controllers) controller.abort();
+
+  const results = await Promise.allSettled(cancelled);
+  assert.ok(results.every(result =>
+    result.status === "rejected" &&
+    result.reason instanceof GatewayError &&
+    result.reason.code === "CANCELLED"
+  ));
+  assert.equal(calls, 2, "cancelled queued requests must never reach the provider");
+
+  releaseActive();
+  await Promise.all([first, second, survivor]);
+  assert.equal(calls, 3, "the surviving queued request must proceed after active work settles");
+  assert.equal(active, 0);
+});
+
 test("rejects non-finite and invalid request constraint values", async () => {
   let calls = 0;
   const provider: ProviderAdapter = {
