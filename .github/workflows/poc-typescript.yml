@@ -5,12 +5,14 @@ on:
     paths:
       - "poc/typescript/**"
       - ".github/workflows/poc-typescript.yml"
+      - ".github/dependabot.yml"
   push:
     branches:
       - "feat/mock-model-gateway-poc"
     paths:
       - "poc/typescript/**"
       - ".github/workflows/poc-typescript.yml"
+      - ".github/dependabot.yml"
 
 permissions:
   contents: read
