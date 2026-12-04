@@ -65,6 +65,14 @@ test("requires an authoritative catalog and fails closed for disabled or mismatc
   );
 });
 
+test("rejects an unsupported request contract version at runtime", async () => {
+  const gateway = createGateway({ provider: new MockProvider() });
+  const invalid = request({ version: "2099-01-01" as GatewayRequest["version"] });
+  await assert.rejects(gateway.invoke(invalid), (error: unknown) =>
+    error instanceof GatewayError && error.code === "INVALID_REQUEST"
+  );
+});
+
 test("normalizes a successful mock invocation", async () => {
   const gateway = createGateway({ provider: new MockProvider(0, "ok") });
   const response = await gateway.invoke(request());
