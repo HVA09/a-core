@@ -10,7 +10,6 @@ from .contracts import (
     Request,
     RequestConstraints,
     RequestInput,
-    MAX_SAFE_INTEGER,
     normalize_safe_integer,
 )
 
