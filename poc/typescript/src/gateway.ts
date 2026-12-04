@@ -174,14 +174,14 @@ export class ModelGateway {
           if (!result || typeof result.text !== "string") {
             throw new GatewayError("PROVIDER_UNAVAILABLE", "Provider returned an invalid response");
           }
-          outputCharacters = result.text.length;
+          outputCharacters = Array.from(result.text).length;
           outcome = "success";
           return {
             requestId: request.requestId,
             model: request.model,
             output: result.text,
             usage: {
-              inputCharacters: request.input.prompt.length,
+              inputCharacters: Array.from(request.input.prompt).length,
               outputCharacters
             }
           };
@@ -222,7 +222,7 @@ export class ModelGateway {
         outcome,
         durationMs: Math.max(0, Date.now() - startedAt),
         attempts,
-        inputCharacters: request.input.prompt.length,
+        inputCharacters: Array.from(request.input.prompt).length,
         outputCharacters,
         errorCode
       });
