@@ -215,14 +215,14 @@ The coordinated benchmark completed all 9 workload profiles. It collected 180 me
 
 The two candidate implementations remain separate open Draft pull requests. Neither is merged, production-ready, or approved for runtime selection.
 
-- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), head `ad2af65ea4ec0ba5331afac7778aabfe18eeacc8`; 84 commits ahead of `main`, 0 behind.
+- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), latest head `74275e83c67484fa92f290464d07a94818f44ffa`; 87 commits ahead of `main`, 0 behind.
 - Python candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `c553d8180edb8ed7805d6ae793f40427a84e148d`; 88 commits ahead of `main`, 0 behind.
 
 ### Current CI evidence
 
-- TypeScript Gateway CI [run 47339337509](https://github.com/HVA09/a-core/actions/runs/47339337509): success on the current PR #2 head, including npm dependency audit, build/tests, evaluation, and benchmark smoke.
-- TypeScript + Python CodeQL [run 47339337542](https://github.com/HVA09/a-core/actions/runs/47339337542): both applicable analyses succeeded on the PR #2 head.
-- Python Gateway CI [run 47344919987](https://github.com/HVA09/a-core/actions/runs/47344919987): success on the current PR #3 head; unit tests, evaluation harness, and benchmark smoke steps all passed.
+- TypeScript Gateway CI [run 47351419783](https://github.com/HVA09/a-core/actions/runs/47351419783): success on head `74275e83`; npm dependency audit, build/tests, evaluation, and benchmark smoke all passed. The suite includes the new regression test for cancellation of multiple queued requests under concurrent load.
+- TypeScript + Python CodeQL [run 47351419769](https://github.com/HVA09/a-core/actions/runs/47351419769): analysis was still in progress at this documentation refresh; no result is claimed.
+- Python Gateway CI [run 47344919987](https://github.com/HVA09/a-core/actions/runs/47344919987): success on PR #3 head `c553d818`; unit tests, evaluation harness, and benchmark smoke steps all passed.
 - Python CodeQL [run 47344920354](https://github.com/HVA09/a-core/actions/runs/47344920354): Python analysis succeeded; JavaScript/TypeScript analysis was correctly skipped because PR #3 contains no JS/TS source.
 
 These are commit-specific CI and static-analysis results. They do not establish absence of all security defects or production readiness.
