@@ -23,7 +23,7 @@ type FixtureSet = {
 };
 
 const fixtures = JSON.parse(
-  readFileSync(resolve(__dirname, "../../contracts/fixtures/gateway-wire-v1.json"), "utf8")
+  readFileSync(resolve(__dirname, "../../../contracts/fixtures/gateway-wire-v1.json"), "utf8")
 ) as FixtureSet;
 
 function mutateRequest(source: GatewayRequest, item: FixtureCase): unknown {
