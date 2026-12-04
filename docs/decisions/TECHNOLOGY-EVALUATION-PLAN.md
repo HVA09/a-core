@@ -209,3 +209,28 @@ The coordinated benchmark completed all 9 workload profiles. It collected 180 me
 6. Define representative production workload targets and cost assumptions before evaluating hosting or provider options.
 
 **Current decision remains deferred.** No runtime, framework, model provider, database, or hosting platform is approved. The TypeScript API-facing hypothesis remains provisional; Python remains a parity candidate. No production resources or paid services are authorized by this evaluation.
+
+
+## 12. Latest parity and CI snapshot — 2026-12-04 (not a decision)
+
+The two candidate implementations remain separate open Draft pull requests. Neither is merged, production-ready, or approved for runtime selection.
+
+- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), head `ad2af65ea4ec0ba5331afac7778aabfe18eeacc8`; 84 commits ahead of `main`, 0 behind.
+- Python candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `c553d8180edb8ed7805d6ae793f40427a84e148d`; 88 commits ahead of `main`, 0 behind.
+
+### Current CI evidence
+
+- TypeScript Gateway CI [run 47339337509](https://github.com/HVA09/a-core/actions/runs/47339337509): success on the current PR #2 head, including npm dependency audit, build/tests, evaluation, and benchmark smoke.
+- TypeScript + Python CodeQL [run 47339337542](https://github.com/HVA09/a-core/actions/runs/47339337542): both applicable analyses succeeded on the PR #2 head.
+- Python Gateway CI [run 47344919987](https://github.com/HVA09/a-core/actions/runs/47344919987): success on the current PR #3 head; unit tests, evaluation harness, and benchmark smoke steps all passed.
+- Python CodeQL [run 47344920354](https://github.com/HVA09/a-core/actions/runs/47344920354): Python analysis succeeded; JavaScript/TypeScript analysis was correctly skipped because PR #3 contains no JS/TS source.
+
+These are commit-specific CI and static-analysis results. They do not establish absence of all security defects or production readiness.
+
+### Numeric contract parity
+
+The Python implementation now uses one shared safe-integer normalizer for direct request validation, gateway configuration, and JSON wire decoding. It matches JavaScript `Number.isSafeInteger` for integral values represented as either integers or integral floating-point numbers (for example, `2.0`). Booleans, fractional values, non-finite values, and values outside the JavaScript safe-integer range remain rejected. Regression coverage exercises both gateway configuration/request constraints and request/response wire usage fields.
+
+### Decision and scope remain unchanged
+
+The shared-hosted-runner benchmark remains provisional and non-decision-grade. Repeat it on a dedicated, pinned runner before selecting a runtime. Real-provider behavior, model quality, production capacity/cost, authenticated service ingress, cryptographically verified grants, streaming, and independent security review remain open acceptance gates. No runtime, provider, database, or hosting platform is approved. No changes to A chat or the governance repository are included.
