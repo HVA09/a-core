@@ -11,7 +11,6 @@ from .contracts import (
     RequestConstraints,
     Response,
     Usage,
-    MAX_SAFE_INTEGER,
     MAX_TIMER_DELAY_MS,
     normalize_safe_integer,
 )
