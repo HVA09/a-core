@@ -167,7 +167,7 @@ A repeatable runtime benchmark procedure is documented in [BENCHMARK-PROTOCOL.md
 
 The two mock-only candidate spikes remain separate, open Draft pull requests. Neither has been merged or approved for production.
 
-- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), head `8abf81205b925690efd76b7115e12d06df56484f`.
+- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), current head before this documentation refresh: `ccefb385a9761f6d966f2e48c6cbf186d2704404`.
 - Python parity candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `51754593fd3401b561bc517fc158ccdbce1565fe`.
 
 ### Latest automated verification
@@ -177,12 +177,12 @@ The two mock-only candidate spikes remain separate, open Draft pull requests. Ne
 | Unit tests | 38 passed | 53 passed |
 | Evaluation vectors | 7/7 passed | 7/7 passed |
 | Benchmark smoke | 40/40 requests; zero errors | 40/40 requests; zero errors |
-| CodeQL | Python + JavaScript/TypeScript analysis succeeded | Python analysis succeeded; JavaScript/TypeScript correctly skipped |
+| CodeQL | Python + JavaScript/TypeScript analyses succeeded | Python analysis succeeded; JavaScript/TypeScript correctly skipped |
 
-- TypeScript CI: https://github.com/HVA09/a-core/actions/runs/47298381968
-- TypeScript CodeQL: https://github.com/HVA09/a-core/actions/runs/47298382095
-- Python CI: https://github.com/HVA09/a-core/actions/runs/47298404454
-- Python CodeQL: https://github.com/HVA09/a-core/actions/runs/47298404488
+- TypeScript CI on head `ccefb385`: https://github.com/HVA09/a-core/actions/runs/47329165343
+- TypeScript CodeQL on head `ccefb385`: https://github.com/HVA09/a-core/actions/runs/47329165356
+- Python CI on head `51754593`: https://github.com/HVA09/a-core/actions/runs/47298404454
+- Python CodeQL on head `51754593`: https://github.com/HVA09/a-core/actions/runs/47298404488
 
 These results establish successful completion of the listed CI and static-analysis jobs on the referenced heads. They do not establish absence of all security defects or production readiness.
 
