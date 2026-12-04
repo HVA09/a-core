@@ -32,6 +32,36 @@ A normalized response should include:
 
 Never expose provider credentials, internal prompts, hidden reasoning, or sensitive infrastructure details in responses.
 
+
+## Current mock-PoC wire baseline (not a released product API)
+
+To avoid ambiguity between the future integration contract and the deliberately smaller TypeScript/Python PoCs, the current PoC envelope uses **`version`** as the version field on both request and response. Do not use `contract_version` in PoC fixtures or adapters. The current value is `2026-12-01`.
+
+The current PoC request shape is:
+
+- `version`: required supported contract version.
+- `requestId`: required non-empty correlation identifier.
+- `caller`: `serviceId` and `productId` (trusted only as in-process test inputs; not authenticated identity).
+- `capability`: required capability name.
+- `grant`: `subject`, `capabilities`, `allowedModels`, and `expiresAt` (Unix epoch milliseconds).
+- `model`: catalog model identifier.
+- `input.prompt`: string.
+- `constraints`: optional `timeoutMs` and `maxRetries`; defaults are 1000 ms and zero retries when omitted.
+
+The current PoC response shape is:
+
+- `version`, `requestId`, `model`, `output`, and `usage.inputCharacters` / `usage.outputCharacters`.
+
+The current PoC error-code set is `INVALID_REQUEST`, `POLICY_DENIED`, `TIMEOUT`, `CANCELLED`, `PROVIDER_UNAVAILABLE`, and `CONCURRENCY_LIMIT`.
+
+This is a parity baseline for the two mock implementations, not the final external API schema. In particular:
+- The future response envelope described above (`status`, `result`, structured error details, provider metadata, and warnings) is not yet implemented by either PoC.
+- Python currently provides strict camelCase JSON encode/decode helpers; TypeScript currently exposes typed in-process request/response objects and does not yet provide an equivalent JSON codec.
+- Provider adapter method signatures are runtime-specific (TypeScript receives an `AbortSignal`; Python uses an async coroutine and task cancellation). They are not wire-contract fields.
+- Caller/grant objects are trusted in-process PoC inputs. Neither implementation currently verifies network workload identity or cryptographic grant signatures.
+
+Any future external API or SDK release must promote a reviewed, versioned schema and shared language-neutral fixtures, then run both language implementations against the same positive, negative, and boundary fixtures before release.
+
 ## Authorization rules
 
 - The product authorizes the end-user action before calling A Core.
