@@ -90,7 +90,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         response = await gateway.invoke(make_request(
             constraints=RequestConstraints(timeout_ms=500.0, max_retries=1.0)
         ))
-        self.assertEqual(response.output, "mock:hello")
+        self.assertEqual(response.output, "mock:5")
 
     async def test_denies_missing_capability(self):
         grant = Grant("a-chat-api", (), (MODEL,), (time.time() + 60) * 1000)
