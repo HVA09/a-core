@@ -104,8 +104,12 @@ def request_from_dict(value: object) -> Request:
             max_retries=_integer(constraints_data.get("maxRetries", 0), "constraints.maxRetries", 0),
         )
 
+    version = _string(data["version"], "version")
+    if version != CONTRACT_VERSION:
+        raise GatewayError("INVALID_REQUEST", "Unsupported request contract version")
+
     return Request(
-        version=_string(data["version"], "version"),
+        version=version,
         request_id=_string(data["requestId"], "requestId"),
         caller=Caller(
             service_id=_string(caller_data["serviceId"], "caller.serviceId"),
