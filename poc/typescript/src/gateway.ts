@@ -1,4 +1,5 @@
 import {
+  CONTRACT_VERSION,
   GatewayError,
   GatewayRequest,
   GatewayResponse,
@@ -304,7 +305,7 @@ export class ModelGateway {
       !hasExactKeys(candidate, [
         "version", "requestId", "caller", "capability", "grant", "model", "input"
       ], ["constraints"]) ||
-      candidate.version !== "2026-12-01" ||
+      candidate.version !== CONTRACT_VERSION ||
       typeof candidate.requestId !== "string" || candidate.requestId.length === 0 ||
       !isRecord(candidate.caller) ||
       !hasExactKeys(candidate.caller, ["serviceId", "productId"]) ||
