@@ -56,7 +56,11 @@ class ModelGateway:
         if entry is None or not entry.enabled or entry.provider_id != self._provider.provider_id:
             raise GatewayError("POLICY_DENIED", "Model is unavailable for the configured provider")
 
-        constraints = request.constraints or RequestConstraints()
+        raw_constraints = request.constraints or RequestConstraints()
+        constraints = RequestConstraints(
+            timeout_ms=normalize_safe_integer(raw_constraints.timeout_ms, 1),
+            max_retries=normalize_safe_integer(raw_constraints.max_retries, 0),
+        )
         prompt = request.input.prompt
         started_at = time.perf_counter()
         loop = asyncio.get_running_loop()
