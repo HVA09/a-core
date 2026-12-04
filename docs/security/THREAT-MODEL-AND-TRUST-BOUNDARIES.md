@@ -4,7 +4,7 @@
 - Date: 2026-12-04
 - Scope: A Core service boundary, product-to-A-Core requests, model routing, provider adapters, and operational delivery
 - Decision: Adopt this threat model as the minimum design and review baseline only after maintainer/security review. It does not approve deployment, integrations, tools, or production use.
-- Related: [ADR-0002: Service Authentication and Delegated Authorization](./ADR-0002-SERVICE-AUTHENTICATION-AND-DELEGATED-AUTHORIZATION.md), [Product Authentication and Delegated Grant Profile](../integration/AUTHENTICATION-AND-GRANT-PROFILE.md), [Architecture Overview](./OVERVIEW.md), [Model Gateway](./MODEL-GATEWAY.md)
+- Related: [ADR-0002: Service Authentication and Delegated Authorization](../architecture/ADR-0002-SERVICE-AUTHENTICATION-AND-DELEGATED-AUTHORIZATION.md), [Product Authentication and Delegated Grant Profile](../integration/AUTHENTICATION-AND-GRANT-PROFILE.md), [Architecture Overview](../architecture/OVERVIEW.md), [Model Gateway](../architecture/MODEL-GATEWAY.md)
 
 ## 1. Purpose and security posture
 
