@@ -1,11 +1,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Literal, Protocol
 
 
 MAX_SAFE_INTEGER = 9_007_199_254_740_991
 MAX_TIMER_DELAY_MS = 2_147_483_647
+
+
+def normalize_safe_integer(value: object, minimum: int, maximum: int = MAX_SAFE_INTEGER) -> int | None:
+    """Match JavaScript Number.isSafeInteger, including integral JSON floats."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and (not math.isfinite(value) or not value.is_integer()):
+        return None
+    if value < minimum or value > maximum:
+        return None
+    return int(value)
 
 
 GatewayErrorCode = Literal[
