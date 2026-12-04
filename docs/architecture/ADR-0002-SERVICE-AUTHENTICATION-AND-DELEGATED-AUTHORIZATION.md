@@ -4,7 +4,7 @@
 - Date: 2026-12-04
 - Scope: A Core service ingress and future product-to-A Core integrations
 - Decision: Deferred. This ADR records the alternatives, mandatory controls, decision criteria, and verification plan; it does not select or authorize an implementation.
-- Related: [Product Authentication and Delegated Grant Profile](./AUTHENTICATION-AND-GRANT-PROFILE.md), [ADR-0001](../architecture/ADR-0001.md)
+- Related: [Product Authentication and Delegated Grant Profile](./AUTHENTICATION-AND-GRANT-PROFILE.md), [ADR-0001](../decisions/ADR-0001-technology-selection.md)
 
 ## 1. Context
 
