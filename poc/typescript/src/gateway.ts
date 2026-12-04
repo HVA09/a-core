@@ -177,6 +177,7 @@ export class ModelGateway {
           outputCharacters = Array.from(result.text).length;
           outcome = "success";
           return {
+            version: request.version,
             requestId: request.requestId,
             model: request.model,
             output: result.text,
