@@ -90,6 +90,13 @@ class RequestWireTests(unittest.TestCase):
         decoded = request_from_dict(wire)
         self.assertEqual(decoded.constraints, RequestConstraints(timeout_ms=400, max_retries=0))
 
+    def test_rejects_unsupported_request_contract_version(self):
+        wire = request_to_dict(sample_request())
+        wire["version"] = "2099-01-01"
+        with self.assertRaises(GatewayError) as caught:
+            request_from_dict(wire)
+        self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
     def test_rejects_missing_or_unknown_top_level_fields(self):
         valid = request_to_dict(sample_request())
         missing = dict(valid)
