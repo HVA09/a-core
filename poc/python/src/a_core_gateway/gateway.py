@@ -13,6 +13,7 @@ from .contracts import (
     Usage,
     MAX_SAFE_INTEGER,
     MAX_TIMER_DELAY_MS,
+    normalize_safe_integer,
 )
 from .policy import authorize, validate_request
 from .telemetry import GatewayTelemetry, GatewayTelemetryEvent
@@ -30,32 +31,24 @@ class ModelGateway:
         max_retries: int = 1,
         retry_delay_ms: int = 20,
     ) -> None:
-        if (
-            not isinstance(max_concurrency, int)
-            or isinstance(max_concurrency, bool)
-            or max_concurrency < 1
-            or max_concurrency > MAX_SAFE_INTEGER
-            or not isinstance(max_timeout_ms, int)
-            or isinstance(max_timeout_ms, bool)
-            or max_timeout_ms < 1
-            or max_timeout_ms > MAX_TIMER_DELAY_MS
-            or not isinstance(max_retries, int)
-            or isinstance(max_retries, bool)
-            or max_retries < 0
-            or max_retries > MAX_SAFE_INTEGER
-            or not isinstance(retry_delay_ms, int)
-            or isinstance(retry_delay_ms, bool)
-            or retry_delay_ms < 0
-            or retry_delay_ms > MAX_SAFE_INTEGER
-        ):
+        normalized_concurrency = normalize_safe_integer(max_concurrency, 1)
+        normalized_timeout = normalize_safe_integer(max_timeout_ms, 1, MAX_TIMER_DELAY_MS)
+        normalized_retries = normalize_safe_integer(max_retries, 0)
+        normalized_retry_delay = normalize_safe_integer(retry_delay_ms, 0)
+        if any(value is None for value in (
+            normalized_concurrency,
+            normalized_timeout,
+            normalized_retries,
+            normalized_retry_delay,
+        )):
             raise GatewayError("INVALID_REQUEST", "Gateway limits are invalid")
         self._provider = provider
         self._catalog = catalog
         self._telemetry = telemetry
-        self._semaphore = asyncio.Semaphore(max_concurrency)
-        self._max_timeout_ms = max_timeout_ms
-        self._max_retries = max_retries
-        self._retry_delay_ms = retry_delay_ms
+        self._semaphore = asyncio.Semaphore(normalized_concurrency)
+        self._max_timeout_ms = normalized_timeout
+        self._max_retries = normalized_retries
+        self._retry_delay_ms = normalized_retry_delay
 
     async def invoke(self, request: Request) -> Response:
         validate_request(request)
