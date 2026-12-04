@@ -17,6 +17,7 @@ export interface GatewayRequest {
 }
 
 export interface GatewayResponse {
+  version: GatewayRequest["version"];
   requestId: string;
   model: string;
   output: string;
