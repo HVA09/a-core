@@ -6,6 +6,7 @@ from typing import Any
 
 from .contracts import (
     Caller,
+    CONTRACT_VERSION,
     GatewayError,
     Grant,
     Request,
@@ -125,6 +126,7 @@ def request_from_dict(value: object) -> Request:
 
 def response_to_dict(response: Response) -> dict[str, Any]:
     return {
+        "version": response.version,
         "requestId": response.request_id,
         "model": response.model,
         "output": response.output,
@@ -136,10 +138,14 @@ def response_to_dict(response: Response) -> dict[str, Any]:
 
 
 def response_from_dict(value: object) -> Response:
-    data = _object(value, {"requestId", "model", "output", "usage"})
+    data = _object(value, {"version", "requestId", "model", "output", "usage"})
+    version = _string(data["version"], "version")
+    if version != CONTRACT_VERSION:
+        raise GatewayError("INVALID_REQUEST", "Unsupported response contract version")
     usage_data = _object(data["usage"], {"inputCharacters", "outputCharacters"})
     return Response(
         request_id=_string(data["requestId"], "requestId"),
+        version=version,
         model=_string(data["model"], "model"),
         output=_string(data["output"], "output"),
         usage=Usage(
