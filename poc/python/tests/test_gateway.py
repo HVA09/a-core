@@ -45,6 +45,7 @@ def make_gateway(provider=None, entries=None, **limits) -> ModelGateway:
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_successful_mock_invocation(self):
         response = await make_gateway().invoke(make_request())
+        self.assertEqual(response.version, "2026-12-01")
         self.assertEqual(response.output, "mock:5")
         self.assertEqual(response.usage.input_characters, 5)
 
