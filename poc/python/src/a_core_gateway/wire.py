@@ -38,9 +38,15 @@ def _string(value: object, field: str) -> str:
 
 
 def _integer(value: object, field: str, minimum: int) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < minimum or value > MAX_SAFE_INTEGER:
+    # JavaScript Number.isSafeInteger accepts integral JSON numbers such as 2.0.
+    # Python's JSON decoder represents those as float, so normalize them here.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GatewayError("INVALID_REQUEST", f"{field} must be an integer >= {minimum}")
-    return value
+    if isinstance(value, float) and (not math.isfinite(value) or not value.is_integer()):
+        raise GatewayError("INVALID_REQUEST", f"{field} must be an integer >= {minimum}")
+    if value < minimum or value > MAX_SAFE_INTEGER:
+        raise GatewayError("INVALID_REQUEST", f"{field} must be an integer >= {minimum}")
+    return int(value)
 
 
 def _string_array(value: object, field: str) -> tuple[str, ...]:
