@@ -5,6 +5,7 @@ import time
 
 from .contracts import (
     Caller,
+    CONTRACT_VERSION,
     GatewayError,
     Grant,
     Request,
@@ -12,9 +13,6 @@ from .contracts import (
     RequestInput,
     normalize_safe_integer,
 )
-
-
-CONTRACT_VERSION = "2026-12-01"
 
 
 def _non_empty_string(value: object) -> bool:
