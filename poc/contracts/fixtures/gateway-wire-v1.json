@@ -1,0 +1,109 @@
+{
+  "contract_version": "2026-12-01",
+  "valid_request": {
+    "version": "2026-12-01",
+    "requestId": "shared-fixture-request",
+    "caller": {
+      "serviceId": "a-core-fixture",
+      "productId": "a-core"
+    },
+    "capability": "model.invoke",
+    "grant": {
+      "subject": "a-core-fixture",
+      "capabilities": [
+        "model.invoke"
+      ],
+      "allowedModels": [
+        "mock-small"
+      ],
+      "expiresAt": 4102444800000
+    },
+    "model": "mock-small",
+    "input": {
+      "prompt": "wire prompt"
+    },
+    "constraints": {
+      "timeoutMs": 500,
+      "maxRetries": 0
+    }
+  },
+  "valid_response": {
+    "version": "2026-12-01",
+    "requestId": "shared-fixture-request",
+    "model": "mock-small",
+    "output": "mock:11",
+    "usage": {
+      "inputCharacters": 11,
+      "outputCharacters": 7
+    }
+  },
+  "invalid_requests": [
+    {
+      "id": "unsupported-version",
+      "mutate": "version",
+      "value": "2099-01-01",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "missing-request-id",
+      "mutate": "remove",
+      "field": "requestId",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unknown-top-level-field",
+      "mutate": "add",
+      "field": "unexpected",
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unknown-caller-field",
+      "mutate": "nested-add",
+      "path": [
+        "caller",
+        "tenant"
+      ],
+      "value": "tenant-a",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "boolean-timeout",
+      "mutate": "nested-set",
+      "path": [
+        "constraints",
+        "timeoutMs"
+      ],
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    }
+  ],
+  "invalid_responses": [
+    {
+      "id": "unsupported-version",
+      "mutate": "version",
+      "value": "2099-01-01",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unknown-usage-field",
+      "mutate": "nested-add",
+      "path": [
+        "usage",
+        "extra"
+      ],
+      "value": 1,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "boolean-input-count",
+      "mutate": "nested-set",
+      "path": [
+        "usage",
+        "inputCharacters"
+      ],
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    }
+  ]
+}
