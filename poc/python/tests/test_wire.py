@@ -171,6 +171,7 @@ class ResponseWireTests(unittest.TestCase):
         self.assertEqual(
             response_to_dict(response),
             {
+                "version": "2026-12-01",
                 "requestId": "response-1",
                 "model": "mock-small",
                 "output": "generated text",
@@ -190,6 +191,7 @@ class ResponseWireTests(unittest.TestCase):
 
     def test_response_rejects_boolean_usage_counts(self):
         wire = {
+            "version": "2026-12-01",
             "requestId": "response-3",
             "model": "mock-small",
             "output": "ok",
@@ -200,6 +202,7 @@ class ResponseWireTests(unittest.TestCase):
 
     def test_response_accepts_integral_json_float_usage_counts(self):
         wire = {
+            "version": "2026-12-01",
             "requestId": "response-integral-floats",
             "model": "mock-small",
             "output": "ok",
@@ -210,6 +213,7 @@ class ResponseWireTests(unittest.TestCase):
 
     def test_response_rejects_fractional_usage_counts(self):
         wire = {
+            "version": "2026-12-01",
             "requestId": "response-fractional",
             "model": "mock-small",
             "output": "ok",
@@ -218,8 +222,21 @@ class ResponseWireTests(unittest.TestCase):
         with self.assertRaises(GatewayError):
             response_from_dict(wire)
 
+    def test_response_rejects_unsupported_contract_version(self):
+        wire = response_to_dict(Response(
+            request_id="response-version",
+            model="mock-small",
+            output="ok",
+            usage=Usage(input_characters=1, output_characters=2),
+        ))
+        wire["version"] = "2099-01-01"
+        with self.assertRaises(GatewayError) as caught:
+            response_from_dict(wire)
+        self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
     def test_response_rejects_unknown_fields(self):
         wire = {
+            "version": "2026-12-01",
             "requestId": "response-4",
             "model": "mock-small",
             "output": "ok",
