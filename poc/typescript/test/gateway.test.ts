@@ -68,6 +68,7 @@ test("requires an authoritative catalog and fails closed for disabled or mismatc
 test("normalizes a successful mock invocation", async () => {
   const gateway = createGateway({ provider: new MockProvider(0, "ok") });
   const response = await gateway.invoke(request());
+  assert.equal(response.version, "2026-12-01");
   assert.equal(response.requestId, "req-test-1");
   assert.equal(response.output, "ok:5");
   assert.equal(response.usage.inputCharacters, 5);
