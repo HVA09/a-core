@@ -69,6 +69,7 @@ function verifyProviderContract(name: string, create: () => ProviderAdapter, exp
     const gateway = gatewayFor(provider);
     const response = await gateway.invoke(request());
 
+    assert.equal(response.version, "2026-12-01");
     assert.equal(response.requestId, "provider-contract-1");
     assert.equal(response.model, "contract-model");
     assert.equal(response.output, expected);
@@ -87,7 +88,7 @@ test("gateway provider substitution does not change the public response contract
   );
 
   for (const response of responses) {
-    assert.deepEqual(Object.keys(response).sort(), ["model", "output", "requestId", "usage"]);
+    assert.deepEqual(Object.keys(response).sort(), ["model", "output", "requestId", "usage", "version"]);
     assert.deepEqual(Object.keys(response.usage).sort(), ["inputCharacters", "outputCharacters"]);
   }
 });
