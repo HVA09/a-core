@@ -215,16 +215,16 @@ The coordinated benchmark completed all 9 workload profiles. It collected 180 me
 
 The two candidate implementations remain separate open Draft pull requests. Neither is merged, production-ready, or approved for runtime selection.
 
-- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), latest head `74275e83c67484fa92f290464d07a94818f44ffa`; 87 commits ahead of `main`, 0 behind.
+- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), latest head `ba679e7a8aa21be1a7bc94217428fea665575be6`; 90 commits ahead of `main`, 0 behind.
 - Python candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `c553d8180edb8ed7805d6ae793f40427a84e148d`; 88 commits ahead of `main`, 0 behind.
 
 ### Current CI evidence
 
-- TypeScript Gateway CI [run 47351419783](https://github.com/HVA09/a-core/actions/runs/47351419783): success on head `74275e83`; npm dependency audit, build/tests, evaluation, and benchmark smoke all passed. The suite includes the new regression test for cancellation of multiple queued requests under concurrent load.
-- TypeScript + Python CodeQL [run 47351571680](https://github.com/HVA09/a-core/actions/runs/47351571680): both applicable analyses completed successfully on the preceding TypeScript source head; latest documentation/workflow-only commit does not alter application source.
+- TypeScript Gateway CI [run 47351419783](https://github.com/HVA09/a-core/actions/runs/47351419783): success on source/test head `74275e83`; npm dependency audit, build/tests, evaluation, and benchmark smoke all passed. The suite includes the regression test for cancellation of multiple queued requests under concurrent load. The latest PR validation run for workflow/doc-only updates is tracked separately.
+- TypeScript + Python CodeQL [run 47351571680](https://github.com/HVA09/a-core/actions/runs/47351571680): both applicable analyses completed successfully on the preceding TypeScript source head. A new CodeQL run for the latest workflow/doc-only head was in progress at this refresh.
 - Python Gateway CI [run 47344919987](https://github.com/HVA09/a-core/actions/runs/47344919987): success on PR #3 head `c553d818`; unit tests, evaluation harness, and benchmark smoke steps all passed.
 - Python CodeQL [run 47344920354](https://github.com/HVA09/a-core/actions/runs/47344920354): Python analysis succeeded; JavaScript/TypeScript analysis was correctly skipped because PR #3 contains no JS/TS source.
-- The Python workflow on PR #2 was aligned with the corrected PR #3 workflow: source detection now runs as a step, Python version and runner are pinned, and absent Python sources are skipped cleanly. A prior push run on the TypeScript branch ended with zero jobs (`47351561451`); it was not a Python test failure. The workflow-only refresh is not a change to either gateway implementation.
+- The Python workflow on PR #2 was aligned with the corrected PR #3 workflow: source detection now runs as a step, Python version and runner are pinned, and absent Python sources are skipped cleanly. Its latest PR validation [run 47352672051](https://github.com/HVA09/a-core/actions/runs/47352672051) succeeded with no Python sources to test on the TypeScript branch. A prior push run on the TypeScript branch ended with zero jobs (`47351561451`); it was not a Python test failure. The workflow-only refresh is not a change to either gateway implementation.
 
 These are commit-specific CI and static-analysis results. They do not establish absence of all security defects or production readiness.
 
