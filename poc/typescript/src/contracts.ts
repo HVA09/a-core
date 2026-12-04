@@ -1,3 +1,5 @@
+export const CONTRACT_VERSION = "2026-12-01" as const;
+
 export interface InvocationGrant {
   subject: string;
   capabilities: string[];
@@ -6,7 +8,7 @@ export interface InvocationGrant {
 }
 
 export interface GatewayRequest {
-  version: "2026-12-01";
+  version: typeof CONTRACT_VERSION;
   requestId: string;
   caller: { serviceId: string; productId: string };
   capability: string;
