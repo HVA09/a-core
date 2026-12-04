@@ -5,6 +5,7 @@ import math
 from typing import Literal, Protocol
 
 
+CONTRACT_VERSION = "2026-12-01"
 MAX_SAFE_INTEGER = 9_007_199_254_740_991
 MAX_TIMER_DELAY_MS = 2_147_483_647
 
@@ -103,6 +104,7 @@ class Response:
     model: str
     output: str
     usage: Usage
+    version: str = CONTRACT_VERSION
 
 
 class Provider(Protocol):
