@@ -133,6 +133,7 @@ class ModelGateway:
                 outcome = "success"
                 return Response(
                     request_id=request.request_id,
+                    version=request.version,
                     model=request.model,
                     output=output,
                     usage=Usage(
