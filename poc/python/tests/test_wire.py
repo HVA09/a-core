@@ -121,6 +121,20 @@ class RequestWireTests(unittest.TestCase):
         with self.assertRaises(GatewayError):
             request_from_dict(wire)
 
+    def test_accepts_integral_json_float_constraints_like_javascript(self):
+        wire = request_to_dict(sample_request())
+        wire["constraints"] = {"timeoutMs": 400.0, "maxRetries": 2.0}
+        decoded = request_from_json(json.dumps(wire))
+        self.assertEqual(decoded.constraints, RequestConstraints(timeout_ms=400, max_retries=2))
+
+    def test_rejects_fractional_and_non_finite_numeric_constraints(self):
+        for value in (400.5, float("inf"), float("nan")):
+            wire = request_to_dict(sample_request())
+            wire["constraints"]["timeoutMs"] = value
+            with self.subTest(value=value):
+                with self.assertRaises(GatewayError):
+                    request_from_dict(wire)
+
     def test_rejects_invalid_grant_expiry_and_string_arrays(self):
         for field, value in (
             ("expiresAt", float("nan")),
@@ -180,6 +194,26 @@ class ResponseWireTests(unittest.TestCase):
             "model": "mock-small",
             "output": "ok",
             "usage": {"inputCharacters": True, "outputCharacters": 2},
+        }
+        with self.assertRaises(GatewayError):
+            response_from_dict(wire)
+
+    def test_response_accepts_integral_json_float_usage_counts(self):
+        wire = {
+            "requestId": "response-integral-floats",
+            "model": "mock-small",
+            "output": "ok",
+            "usage": {"inputCharacters": 3.0, "outputCharacters": 2.0},
+        }
+        decoded = response_from_json(json.dumps(wire))
+        self.assertEqual(decoded.usage, Usage(input_characters=3, output_characters=2))
+
+    def test_response_rejects_fractional_usage_counts(self):
+        wire = {
+            "requestId": "response-fractional",
+            "model": "mock-small",
+            "output": "ok",
+            "usage": {"inputCharacters": 3.5, "outputCharacters": 2},
         }
         with self.assertRaises(GatewayError):
             response_from_dict(wire)
