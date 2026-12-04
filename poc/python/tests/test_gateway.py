@@ -80,6 +80,18 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GatewayError):
                     make_gateway(**limits)
 
+    async def test_accepts_integral_float_gateway_limits_like_javascript(self):
+        gateway = make_gateway(
+            max_concurrency=2.0,
+            max_timeout_ms=1000.0,
+            max_retries=1.0,
+            retry_delay_ms=0.0,
+        )
+        response = await gateway.invoke(make_request(
+            constraints=RequestConstraints(timeout_ms=500.0, max_retries=1.0)
+        ))
+        self.assertEqual(response.output, "mock:hello")
+
     async def test_denies_missing_capability(self):
         grant = Grant("a-chat-api", (), (MODEL,), (time.time() + 60) * 1000)
         with self.assertRaisesRegex(GatewayError, "does not authorize"):
