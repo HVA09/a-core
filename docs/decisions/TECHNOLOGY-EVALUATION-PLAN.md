@@ -114,7 +114,7 @@ After the spike, update or supersede ADR-0001 with:
 - Explicitly deferred provider, database, and hosting decisions.
 
 
-## 10. Progress snapshot — 2026-12-02 (not a decision)
+## 10. Historical progress snapshot — 2026-12-02 (superseded; not a decision)
 
 Two mock-only parity spikes now exist on separate Draft pull requests:
 
@@ -160,4 +160,52 @@ A repeatable runtime benchmark procedure is documented in [BENCHMARK-PROTOCOL.md
 - TypeScript tests, evaluation, and benchmark: https://github.com/HVA09/a-core/actions/runs/46866166087
 - Python tests, evaluation, and benchmark before malformed-grant hardening: https://github.com/HVA09/a-core/actions/runs/46866169507
 - Python tests, evaluation, and benchmark after malformed-grant hardening (16 unit tests, 7/7 evaluation vectors): https://github.com/HVA09/a-core/actions/runs/46868447697
-- CodeQL attempts on both languages scanned source files but failed while uploading SARIF because GitHub Code Scanning is not enabled for this private repository. TypeScript: https://github.com/HVA09/a-core/actions/runs/46866166016; Python: https://github.com/HVA09/a-core/actions/runs/46866169356. A newer Python CodeQL run is in progress: https://github.com/HVA09/a-core/actions/runs/46868447800. No clean CodeQL result or absence of findings is claimed.
+- These CodeQL runs were historical attempts and are superseded by the successful latest-head runs recorded in Section 11.
+
+
+## 11. Current evidence snapshot — 2026-12-04 (not a decision)
+
+The two mock-only candidate spikes remain separate, open Draft pull requests. Neither has been merged or approved for production.
+
+- TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), head `8abf81205b925690efd76b7115e12d06df56484f`.
+- Python parity candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `51754593fd3401b561bc517fc158ccdbce1565fe`.
+
+### Latest automated verification
+
+| Evidence | TypeScript | Python |
+|---|---:|---:|
+| Unit tests | 38 passed | 53 passed |
+| Evaluation vectors | 7/7 passed | 7/7 passed |
+| Benchmark smoke | 40/40 requests; zero errors | 40/40 requests; zero errors |
+| CodeQL | Python + JavaScript/TypeScript analysis succeeded | Python analysis succeeded; JavaScript/TypeScript correctly skipped |
+
+- TypeScript CI: https://github.com/HVA09/a-core/actions/runs/47298381968
+- TypeScript CodeQL: https://github.com/HVA09/a-core/actions/runs/47298382095
+- Python CI: https://github.com/HVA09/a-core/actions/runs/47298404454
+- Python CodeQL: https://github.com/HVA09/a-core/actions/runs/47298404488
+
+These results establish successful completion of the listed CI and static-analysis jobs on the referenced heads. They do not establish absence of all security defects or production readiness.
+
+### Runtime benchmark evidence
+
+The coordinated benchmark completed all 9 workload profiles. It collected 180 measured process runs and 54 warm-up runs (234 raw trials total), with zero benchmark errors. The benchmark artifact is retained for 30 days.
+
+- Full benchmark run: https://github.com/HVA09/a-core/actions/runs/47104959408
+- Smoke/coordinator validation: https://github.com/HVA09/a-core/actions/runs/47104689277
+- TypeScript source revision: `d8660a4`; Python source revision: `3f511f0`.
+- Environment: GitHub-hosted shared runner, Intel Xeon 6975P-C, 2 logical cores, approximately 8.15 GB total memory; Node.js 22.16.0 and Python 3.12.10.
+- Workload: prompt sizes 128, 2,048, and 16,384 characters; concurrency 1, 4, and 16; 3 warm-ups and 10 measured runs per runtime/profile; 1,000 requests per run; synthetic provider delay 2 ms; randomized runtime order; shared external CPU/RSS measurement.
+- Results are reported as medians with interquartile ranges. Across prompt sizes, TypeScript throughput was 2.6–4.7% lower at concurrency 1, 1.4–5.1% higher at concurrency 4, and 14.7–15.5% higher at concurrency 16. Corresponding p95 latency was 2.9–5.2% higher, 0.5–4.3% lower, and 10.9–11.9% lower. Measured process peak RSS was approximately 63 MB for Node.js and 25.6 MB for Python.
+
+**Interpretation constraint:** the benchmark explicitly reports `decisionGrade: false`. A shared hosted runner is not a dedicated, pinned, isolated performance environment. These measurements are useful directional evidence only; they do not justify selecting TypeScript or Python. Process RSS includes runtime startup, and no real-provider/model quality, production capacity, or production cost was measured.
+
+### Remaining evidence and acceptance gates
+
+1. Repeat the runtime comparison on a dedicated, pinned runner before making a language decision.
+2. Complete dependency and supply-chain review, including package provenance and vulnerability disposition.
+3. Before provider integration, add authenticated service ingress and cryptographically verifiable scoped grants; the current PoCs validate mock grant objects and are not an authentication system.
+4. Add streaming only after the first product integration establishes its contract and cancellation requirements.
+5. Complete an independent threat model/security review, production telemetry review, and privacy/retention/provider contractual review.
+6. Define representative production workload targets and cost assumptions before evaluating hosting or provider options.
+
+**Current decision remains deferred.** No runtime, framework, model provider, database, or hosting platform is approved. The TypeScript API-facing hypothesis remains provisional; Python remains a parity candidate. No production resources or paid services are authorized by this evaluation.
