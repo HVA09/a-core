@@ -43,6 +43,11 @@ def make_gateway(provider=None, entries=None, **limits) -> ModelGateway:
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rejects_unsupported_request_contract_version(self):
+        with self.assertRaises(GatewayError) as caught:
+            await make_gateway().invoke(make_request(version="2099-01-01"))
+        self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
     async def test_successful_mock_invocation(self):
         response = await make_gateway().invoke(make_request())
         self.assertEqual(response.version, "2026-12-01")
