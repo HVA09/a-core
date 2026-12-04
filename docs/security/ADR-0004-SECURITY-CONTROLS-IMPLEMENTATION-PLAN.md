@@ -4,7 +4,7 @@
 - Date: 2026-12-04
 - Scope: Future A Core service boundary, Model Gateway, provider adapters, and operational delivery
 - Decision: Defer implementation. This plan decomposes ADR-0003 threats into traceable controls, test gates, owners, and rollout dependencies. It does not approve deployment, integration, provider access, paid infrastructure, or production use.
-- Related: [ADR-0003 Threat Model](../security/THREAT-MODEL-AND-TRUST-BOUNDARIES.md), [ADR-0002 Service Authentication](./ADR-0002-SERVICE-AUTHENTICATION-AND-DELEGATED-AUTHORIZATION.md), [Authentication and Grant Profile](../integration/AUTHENTICATION-AND-GRANT-PROFILE.md), [Security Boundaries](./BOUNDARIES.md), [Contracts](../integration/CONTRACTS.md)
+- Related: [ADR-0003 Threat Model](../security/THREAT-MODEL-AND-TRUST-BOUNDARIES.md), [ADR-0002 Service Authentication](../architecture/ADR-0002-SERVICE-AUTHENTICATION-AND-DELEGATED-AUTHORIZATION.md), [Authentication and Grant Profile](../integration/AUTHENTICATION-AND-GRANT-PROFILE.md), [Security Boundaries](./BOUNDARIES.md), [Contracts](../integration/CONTRACTS.md)
 
 ## 1. Purpose and status semantics
 
