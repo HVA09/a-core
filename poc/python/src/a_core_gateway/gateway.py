@@ -166,9 +166,11 @@ class ModelGateway:
             error_code = "PROVIDER_UNAVAILABLE"
             raise GatewayError("PROVIDER_UNAVAILABLE", "Provider request failed") from error
         finally:
-            if provider_task is not None and not provider_task.done():
-                provider_task.cancel()
-                # Keep the concurrency slot until non-cooperative provider work settles.
+            if provider_task is not None:
+                if not provider_task.done():
+                    provider_task.cancel()
+                # Also observe tasks that settle at the deadline boundary: they may
+                # already be done before this cleanup branch checks their state.
                 provider_task.add_done_callback(on_provider_task_done)
             else:
                 release_slot()
