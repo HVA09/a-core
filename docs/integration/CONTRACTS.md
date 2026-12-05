@@ -66,7 +66,7 @@ Any future external API or SDK release must promote a reviewed, versioned schema
 
 The mock PoC branches carry the same language-neutral fixture file at `poc/contracts/fixtures/gateway-wire-v1.json`. TypeScript and Python CI consume this file directly:
 - One valid request must produce the same normalized response in both runtimes.
-- Shared invalid request cases cover unsupported versions, missing fields, unknown fields at top-level and nested levels, and invalid numeric constraints.
+- Shared invalid request cases cover unsupported versions, missing fields, unknown fields at top-level and nested levels, invalid numeric constraints, and invalid grant-expiry values (fractional, negative, boolean, or outside the JavaScript safe-integer range). Shared invalid response cases cover malformed usage counts and empty correlation identifiers.
 - Both TypeScript and Python strict wire decoders consume the shared invalid request and invalid response cases. Both encoders validate outbound values against the same contract before serialization.
 - Keep the fixture byte-for-byte identical across the TypeScript and Python PR branches. Add each new positive, negative, or boundary case to the shared fixture first, then run both language test suites.
 
