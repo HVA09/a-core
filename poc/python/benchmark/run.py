@@ -58,7 +58,7 @@ async def main() -> int:
             request_id=request_id,
             caller=Caller("benchmark-runner", "a-core-poc-benchmark"),
             capability="model.invoke",
-            grant=Grant("benchmark-runner", ("model.invoke",), (model,), (time.time() + 60) * 1000),
+            grant=Grant("benchmark-runner", ("model.invoke",), (model,), int((time.time() + 60) * 1000)),
             model=model,
             input=RequestInput(prompt),
             constraints=RequestConstraints(timeout_ms=30_000, max_retries=0),
