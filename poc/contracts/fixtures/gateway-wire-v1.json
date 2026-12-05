@@ -105,6 +105,46 @@
       "expected_error": "INVALID_REQUEST"
     },
     {
+      "id": "fractional-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": 4102444800000.5,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unsafe-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": 9007199254740992,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "negative-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": -1,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "boolean-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
       "id": "fractional-timeout",
       "mutate": "nested-set",
       "path": [
