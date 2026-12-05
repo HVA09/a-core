@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import time
 import unittest
 
@@ -496,6 +497,69 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         response = await queued
         self.assertEqual(response.output, "ok")
         self.assertEqual(provider.calls, 2)
+
+    async def test_late_provider_exception_is_retrieved_after_gateway_timeout(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        loop_errors = []
+        previous_handler = loop.get_exception_handler()
+        loop.set_exception_handler(lambda _loop, context: loop_errors.append(context))
+
+        class LateFailingProvider:
+            provider_id = "late-failure-after-timeout"
+
+            def __init__(self):
+                self.calls = 0
+
+            async def generate(self, model, prompt):
+                self.calls += 1
+                if self.calls == 1:
+                    started.set()
+                    try:
+                        await release.wait()
+                    except asyncio.CancelledError:
+                        await release.wait()
+                    raise RuntimeError("late provider failure")
+                return "recovered"
+
+        provider = LateFailingProvider()
+        gateway = make_gateway(
+            provider=provider,
+            entries=[ModelEntry(MODEL, provider.provider_id)],
+            max_concurrency=1,
+        )
+        try:
+            with self.assertRaises(GatewayError) as caught:
+                await gateway.invoke(make_request(
+                    request_id="late-provider-failure",
+                    constraints=RequestConstraints(timeout_ms=15, max_retries=0),
+                ))
+            self.assertEqual(caught.exception.code, "TIMEOUT")
+            await started.wait()
+
+            queued = asyncio.create_task(gateway.invoke(make_request(
+                request_id="after-late-provider-failure",
+                constraints=RequestConstraints(timeout_ms=500, max_retries=0),
+            )))
+            await asyncio.sleep(0.02)
+            self.assertEqual(provider.calls, 1, "late provider work must retain its slot")
+            release.set()
+            response = await queued
+            self.assertEqual(response.output, "recovered")
+            self.assertEqual(provider.calls, 2)
+
+            await asyncio.sleep(0)
+            gc.collect()
+            await asyncio.sleep(0)
+            self.assertFalse(any(
+                "Task exception was never retrieved" in context.get("message", "")
+                for context in loop_errors
+            ))
+        finally:
+            release.set()
+            loop.set_exception_handler(previous_handler)
+
 
     async def test_caller_cancellation_is_typed_and_retains_slot_until_provider_settles(self):
         started = asyncio.Event()
