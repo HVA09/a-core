@@ -167,7 +167,7 @@ def response_from_dict(value: object) -> Response:
         raise GatewayError("INVALID_REQUEST", "Unsupported response contract version")
     usage_data = _object(data["usage"], {"inputCharacters", "outputCharacters"})
     return Response(
-        request_id=_string(data["requestId"], "requestId"),
+        request_id=_non_empty_string(data["requestId"], "requestId"),
         version=version,
         model=_string(data["model"], "model"),
         output=_string(data["output"], "output"),
