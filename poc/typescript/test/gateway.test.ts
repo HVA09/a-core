@@ -490,7 +490,10 @@ test("fails closed for malformed grant collections and expiry types", async () =
     { ...valid, subject: 42 },
     { ...valid, expiresAt: "later" },
     { ...valid, expiresAt: Number.POSITIVE_INFINITY },
-    { ...valid, expiresAt: Number.NEGATIVE_INFINITY }
+    { ...valid, expiresAt: Number.NEGATIVE_INFINITY },
+    { ...valid, expiresAt: 1.5 },
+    { ...valid, expiresAt: Number.MAX_SAFE_INTEGER + 1 },
+    { ...valid, expiresAt: -1 }
   ];
   for (const grant of malformedGrants) {
     await assert.rejects(
