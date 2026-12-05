@@ -74,13 +74,14 @@ export function requestFromWire(value: unknown): GatewayRequest {
   let constraints: GatewayRequest["constraints"];
   if (data.constraints !== undefined) {
     const raw = exactObject(data.constraints, [], ["timeoutMs", "maxRetries"]);
-    constraints = {};
-    if (raw.timeoutMs !== undefined) {
-      constraints.timeoutMs = safeInteger(raw.timeoutMs, "constraints.timeoutMs", 1);
-    }
-    if (raw.maxRetries !== undefined) {
-      constraints.maxRetries = safeInteger(raw.maxRetries, "constraints.maxRetries", 0);
-    }
+    constraints = {
+      timeoutMs: raw.timeoutMs === undefined
+        ? 1_000
+        : safeInteger(raw.timeoutMs, "constraints.timeoutMs", 1),
+      maxRetries: raw.maxRetries === undefined
+        ? 0
+        : safeInteger(raw.maxRetries, "constraints.maxRetries", 0)
+    };
   }
 
   const request: GatewayRequest = {
