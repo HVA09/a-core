@@ -36,6 +36,14 @@ function stringValue(value: unknown, field: string): string {
   return value;
 }
 
+function nonEmptyString(value: unknown, field: string): string {
+  const result = stringValue(value, field);
+  if (result.length === 0) {
+    throw new GatewayError("INVALID_REQUEST", `${field} must not be empty`);
+  }
+  return result;
+}
+
 function safeInteger(value: unknown, field: string, minimum: number): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) {
     throw new GatewayError("INVALID_REQUEST", `${field} must be a safe integer >= ${minimum}`);
@@ -86,7 +94,7 @@ export function requestFromWire(value: unknown): GatewayRequest {
 
   const request: GatewayRequest = {
     version: CONTRACT_VERSION,
-    requestId: stringValue(data.requestId, "requestId"),
+    requestId: nonEmptyString(data.requestId, "requestId"),
     caller: {
       serviceId: stringValue(caller.serviceId, "caller.serviceId"),
       productId: stringValue(caller.productId, "caller.productId")
@@ -113,7 +121,7 @@ export function responseFromWire(value: unknown): GatewayResponse {
   const usage = exactObject(data.usage, ["inputCharacters", "outputCharacters"]);
   return {
     version: CONTRACT_VERSION,
-    requestId: stringValue(data.requestId, "requestId"),
+    requestId: nonEmptyString(data.requestId, "requestId"),
     model: stringValue(data.model, "model"),
     output: stringValue(data.output, "output"),
     usage: {
