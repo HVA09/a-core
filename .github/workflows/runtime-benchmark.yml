@@ -1,0 +1,65 @@
+name: A Core Runtime Benchmark
+
+on:
+  push:
+    branches:
+      - "feat/mock-model-gateway-poc"
+    paths:
+      - "tools/benchmark/**"
+      - "poc/typescript/benchmark/**"
+      - ".github/workflows/runtime-benchmark.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: contains(github.event.head_commit.message, '[benchmark-smoke]') || contains(github.event.head_commit.message, '[run-benchmark]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout pinned Python PoC revision
+        uses: actions/checkout@v4
+        with:
+          ref: 3f511f0f078fa28a2892b9bcaa7e59eb336c7308
+          path: python-runtime
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: poc/typescript/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.12.10
+      - name: Install locked TypeScript dependencies
+        working-directory: poc/typescript
+        run: npm ci --no-audit --no-fund
+      - name: Build TypeScript gateway
+        working-directory: poc/typescript
+        run: npm run build
+      - name: Benchmark coordinator smoke test
+        if: contains(github.event.head_commit.message, '[benchmark-smoke]')
+        run: >-
+          python tools/benchmark/compare_runtimes.py
+          --python-root python-runtime/poc/python
+          --output benchmark-results
+          --smoke
+      - name: Full runtime comparison protocol
+        if: contains(github.event.head_commit.message, '[run-benchmark]')
+        run: >-
+          python tools/benchmark/compare_runtimes.py
+          --python-root python-runtime/poc/python
+          --output benchmark-results
+          --warmups 3
+          --runs 10
+          --requests 1000
+          --provider-latency-ms 2
+      - name: Preserve raw benchmark results and environment manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-core-runtime-benchmark
+          path: benchmark-results/
+          if-no-files-found: warn
+          retention-days: 30
