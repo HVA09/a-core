@@ -123,7 +123,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(caught.exception.code, "POLICY_DENIED")
 
     async def test_denies_boolean_and_non_finite_grant_expiry(self):
-        for expiry in (True, float("nan"), float("inf"), float("-inf")):
+        for expiry in (True, float("nan"), float("inf"), float("-inf"), 1.5, 9_007_199_254_740_992, -1):
             grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), expiry)
             with self.subTest(expiry=expiry):
                 with self.assertRaises(GatewayError) as caught:
