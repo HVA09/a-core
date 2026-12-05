@@ -40,7 +40,7 @@ class UnicodeUsageParityTests(unittest.IsolatedAsyncioTestCase):
                 "a-core-test",
                 ("model.invoke",),
                 ("unicode-model",),
-                (time.time() + 60) * 1000,
+                int((time.time() + 60) * 1000),
             ),
             model="unicode-model",
             input=RequestInput(prompt),
