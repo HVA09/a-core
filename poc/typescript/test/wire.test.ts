@@ -124,7 +124,10 @@ test("request JSON codec preserves omitted constraints and accepts partial const
   assert.equal(decoded.constraints, undefined);
 
   candidate.constraints = { timeoutMs: 250 };
-  assert.deepEqual(requestFromJson(JSON.stringify(candidate)).constraints, { timeoutMs: 250 });
+  assert.deepEqual(requestFromJson(JSON.stringify(candidate)).constraints, { timeoutMs: 250, maxRetries: 0 });
+
+  candidate.constraints = {};
+  assert.deepEqual(requestFromJson(JSON.stringify(candidate)).constraints, { timeoutMs: 1_000, maxRetries: 0 });
 });
 
 test("wire encoders reject values that cannot satisfy the strict contract", () => {
