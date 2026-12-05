@@ -18,7 +18,8 @@ export function authorize(request: GatewayRequest, now = Date.now()): void {
     !Array.isArray(grant.allowedModels) ||
     !grant.allowedModels.every(value => typeof value === "string" && value.length > 0) ||
     typeof grant.expiresAt !== "number" ||
-    !Number.isFinite(grant.expiresAt)
+    !Number.isSafeInteger(grant.expiresAt) ||
+    grant.expiresAt < 0
   ) {
     throw new GatewayError("POLICY_DENIED", "Caller grant is missing, malformed, or does not match the caller");
   }
