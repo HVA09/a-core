@@ -81,6 +81,17 @@ class ModelGateway:
                 slot_released = True
                 self._semaphore.release()
 
+        def on_provider_task_done(task: asyncio.Task[str]) -> None:
+            release_slot()
+            # A provider may suppress cancellation and fail after the gateway
+            # has already returned TIMEOUT/CANCELLED. Retrieve that late
+            # exception so asyncio does not report an unhandled task failure.
+            if not task.cancelled():
+                try:
+                    task.exception()
+                except asyncio.CancelledError:
+                    pass
+
         try:
             remaining = deadline - loop.time()
             if remaining <= 0:
@@ -158,7 +169,7 @@ class ModelGateway:
             if provider_task is not None and not provider_task.done():
                 provider_task.cancel()
                 # Keep the concurrency slot until non-cooperative provider work settles.
-                provider_task.add_done_callback(lambda _task: release_slot())
+                provider_task.add_done_callback(on_provider_task_done)
             else:
                 release_slot()
 
