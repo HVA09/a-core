@@ -30,11 +30,15 @@ def mutate(source: dict, case: dict) -> dict:
         del value[case["field"]]
     elif operation == "add":
         value[case["field"]] = case["value"]
-    elif operation in ("nested-add", "nested-set"):
+    elif operation in ("nested-add", "nested-set", "nested-remove"):
         target = value
         for key in case["path"][:-1]:
             target = target[key]
-        target[case["path"][-1]] = case["value"]
+        leaf = case["path"][-1]
+        if operation == "nested-remove":
+            del target[leaf]
+        else:
+            target[leaf] = case["value"]
     else:
         raise AssertionError(f"Unknown fixture mutation: {operation}")
     return value
