@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import time
 
 from .contracts import (
@@ -48,14 +47,7 @@ def validate_request(request: Request) -> None:
 def authorize(request: Request) -> None:
     grant = request.grant
     expiry = grant.expires_at
-    try:
-        valid_expiry = (
-            isinstance(expiry, (int, float))
-            and not isinstance(expiry, bool)
-            and math.isfinite(expiry)
-        )
-    except (OverflowError, TypeError, ValueError):
-        valid_expiry = False
+    valid_expiry = normalize_safe_integer(expiry, 0) is not None
 
     # expires_at is Unix epoch milliseconds in both language implementations.
     if (
