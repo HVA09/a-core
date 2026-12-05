@@ -153,6 +153,15 @@
       "expected_error": "INVALID_REQUEST"
     },
     {
+      "id": "empty-response-request-id",
+      "mutate": "nested-set",
+      "path": [
+        "requestId"
+      ],
+      "value": "",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
       "id": "unknown-usage-field",
       "mutate": "nested-add",
       "path": [
