@@ -75,6 +75,9 @@ def request_to_dict(request: Request) -> dict[str, Any]:
             "timeoutMs": request.constraints.timeout_ms,
             "maxRetries": request.constraints.max_retries,
         }
+    # Keep encoder behavior aligned with TypeScript: never emit a value the
+    # strict decoder would reject, even when callers construct dataclasses directly.
+    request_from_dict(result)
     return result
 
 
@@ -129,7 +132,7 @@ def request_from_dict(value: object) -> Request:
 
 
 def response_to_dict(response: Response) -> dict[str, Any]:
-    return {
+    result = {
         "version": response.version,
         "requestId": response.request_id,
         "model": response.model,
@@ -139,6 +142,9 @@ def response_to_dict(response: Response) -> dict[str, Any]:
             "outputCharacters": response.usage.output_characters,
         },
     }
+    # Enforce the same strict validation on outbound data as inbound data.
+    response_from_dict(result)
+    return result
 
 
 def response_from_dict(value: object) -> Response:
