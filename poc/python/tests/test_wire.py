@@ -155,6 +155,26 @@ class RequestWireTests(unittest.TestCase):
                 with self.assertRaises(GatewayError):
                     request_from_dict(wire)
 
+    def test_request_encoder_rejects_unsupported_version_and_invalid_constraints(self):
+        invalid_requests = (
+            sample_request(version="2099-01-01"),
+            sample_request(constraints=RequestConstraints(timeout_ms=True, max_retries=0)),
+            sample_request(constraints=RequestConstraints(timeout_ms=1, max_retries=9_007_199_254_740_992)),
+        )
+        for request in invalid_requests:
+            with self.subTest(request=request):
+                with self.assertRaises(GatewayError):
+                    request_to_dict(request)
+                with self.assertRaises(GatewayError):
+                    request_to_json(request)
+
+    def test_request_decoder_normalizes_oversized_expiry_to_contract_error(self):
+        wire = request_to_dict(sample_request())
+        wire["grant"]["expiresAt"] = 10**1000
+        with self.assertRaises(GatewayError) as caught:
+            request_from_dict(wire)
+        self.assertEqual(caught.exception.code, "INVALID_REQUEST")
+
     def test_serializer_rejects_non_finite_expiry(self):
         request = sample_request(grant=Grant("a-chat-api", ("model.invoke",), ("mock-small",), float("nan")))
         with self.assertRaises(GatewayError):
@@ -195,6 +215,35 @@ class ResponseWireTests(unittest.TestCase):
         )
         self.assertEqual(response_from_dict(response_to_dict(response)), response)
         self.assertEqual(response_from_json(response_to_json(response)), response)
+
+    def test_response_encoder_rejects_unsupported_version_and_invalid_usage(self):
+        invalid_responses = (
+            Response(
+                request_id="response-version-invalid",
+                model="mock-small",
+                output="ok",
+                usage=Usage(input_characters=1, output_characters=2),
+                version="2099-01-01",
+            ),
+            Response(
+                request_id="response-negative-usage",
+                model="mock-small",
+                output="ok",
+                usage=Usage(input_characters=-1, output_characters=2),
+            ),
+            Response(
+                request_id="response-boolean-usage",
+                model="mock-small",
+                output="ok",
+                usage=Usage(input_characters=True, output_characters=2),
+            ),
+        )
+        for response in invalid_responses:
+            with self.subTest(response=response):
+                with self.assertRaises(GatewayError):
+                    response_to_dict(response)
+                with self.assertRaises(GatewayError):
+                    response_to_json(response)
 
     def test_response_rejects_boolean_usage_counts(self):
         wire = {
