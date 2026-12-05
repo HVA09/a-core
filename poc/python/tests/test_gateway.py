@@ -27,7 +27,7 @@ def make_request(**overrides) -> Request:
         "request_id": "python-test-1",
         "caller": Caller("a-chat-api", "a-chat"),
         "capability": "model.invoke",
-        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
+        "grant": Grant("a-chat-api", ("model.invoke",), (MODEL,), int((time.time() + 60) * 1000)),
         "model": MODEL,
         "input": RequestInput("hello"),
         "constraints": RequestConstraints(timeout_ms=500, max_retries=0),
@@ -99,22 +99,22 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.output, "mock:5")
 
     async def test_denies_missing_capability(self):
-        grant = Grant("a-chat-api", (), (MODEL,), (time.time() + 60) * 1000)
+        grant = Grant("a-chat-api", (), (MODEL,), int((time.time() + 60) * 1000))
         with self.assertRaisesRegex(GatewayError, "does not authorize"):
             await make_gateway().invoke(make_request(grant=grant))
 
     async def test_denies_expired_grant(self):
-        grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), (time.time() - 1) * 1000)
+        grant = Grant("a-chat-api", ("model.invoke",), (MODEL,), int((time.time() - 1) * 1000))
         with self.assertRaises(GatewayError) as caught:
             await make_gateway().invoke(make_request(grant=grant))
         self.assertEqual(caught.exception.code, "POLICY_DENIED")
 
     async def test_denies_malformed_grant_fields_without_raising_type_errors(self):
         malformed_grants = [
-            Grant("a-chat-api", "model.invoke", (MODEL,), (time.time() + 60) * 1000),
-            Grant("a-chat-api", ("model.invoke",), MODEL, (time.time() + 60) * 1000),
+            Grant("a-chat-api", "model.invoke", (MODEL,), int((time.time() + 60) * 1000)),
+            Grant("a-chat-api", ("model.invoke",), MODEL, int((time.time() + 60) * 1000)),
             Grant("a-chat-api", ("model.invoke",), (MODEL,), "never"),
-            Grant(123, ("model.invoke",), (MODEL,), (time.time() + 60) * 1000),
+            Grant(123, ("model.invoke",), (MODEL,), int((time.time() + 60) * 1000)),
         ]
         for grant in malformed_grants:
             with self.subTest(grant=grant):
@@ -146,7 +146,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_denies_unknown_model(self):
         model = "unknown"
-        grant = Grant("a-chat-api", ("model.invoke",), (model,), (time.time() + 60) * 1000)
+        grant = Grant("a-chat-api", ("model.invoke",), (model,), int((time.time() + 60) * 1000))
         with self.assertRaises(GatewayError) as caught:
             await make_gateway().invoke(make_request(model=model, grant=grant))
         self.assertEqual(caught.exception.code, "POLICY_DENIED")
