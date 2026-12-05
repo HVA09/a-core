@@ -72,12 +72,7 @@ export function requestFromWire(value: unknown): GatewayRequest {
   const grant = exactObject(data.grant, ["subject", "capabilities", "allowedModels", "expiresAt"]);
   const input = exactObject(data.input, ["prompt"]);
 
-  if (
-    typeof grant.expiresAt !== "number" ||
-    !Number.isFinite(grant.expiresAt)
-  ) {
-    throw new GatewayError("INVALID_REQUEST", "grant.expiresAt must be a finite number");
-  }
+  const expiresAt = safeInteger(grant.expiresAt, "grant.expiresAt", 0);
 
   let constraints: GatewayRequest["constraints"];
   if (data.constraints !== undefined) {
@@ -104,7 +99,7 @@ export function requestFromWire(value: unknown): GatewayRequest {
       subject: stringValue(grant.subject, "grant.subject"),
       capabilities: stringArray(grant.capabilities, "grant.capabilities"),
       allowedModels: stringArray(grant.allowedModels, "grant.allowedModels"),
-      expiresAt: grant.expiresAt
+      expiresAt
     },
     model: stringValue(data.model, "model"),
     input: { prompt: stringValue(input.prompt, "input.prompt") }
