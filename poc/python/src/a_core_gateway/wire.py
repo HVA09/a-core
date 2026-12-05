@@ -98,19 +98,7 @@ def request_from_dict(value: object) -> Request:
     grant_data = _object(data["grant"], {"subject", "capabilities", "allowedModels", "expiresAt"})
     input_data = _object(data["input"], {"prompt"})
 
-    expiry = grant_data["expiresAt"]
-    try:
-        expiry_is_finite = (
-            isinstance(expiry, (int, float))
-            and not isinstance(expiry, bool)
-            and math.isfinite(expiry)
-        )
-    except OverflowError:
-        # Python integers are unbounded; values outside the JSON/JS finite
-        # numeric domain must fail as a contract error, not leak OverflowError.
-        expiry_is_finite = False
-    if not expiry_is_finite:
-        raise GatewayError("INVALID_REQUEST", "grant.expiresAt must be a finite number")
+    expiry = _integer(grant_data["expiresAt"], "grant.expiresAt", 0)
 
     constraints = None
     if "constraints" in data:
