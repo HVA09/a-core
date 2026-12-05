@@ -1,0 +1,264 @@
+{
+  "contract_version": "2026-12-01",
+  "valid_request": {
+    "version": "2026-12-01",
+    "requestId": "shared-fixture-request",
+    "caller": {
+      "serviceId": "a-core-fixture",
+      "productId": "a-core"
+    },
+    "capability": "model.invoke",
+    "grant": {
+      "subject": "a-core-fixture",
+      "capabilities": [
+        "model.invoke"
+      ],
+      "allowedModels": [
+        "mock-small"
+      ],
+      "expiresAt": 4102444800000
+    },
+    "model": "mock-small",
+    "input": {
+      "prompt": "wire prompt"
+    },
+    "constraints": {
+      "timeoutMs": 500,
+      "maxRetries": 0
+    }
+  },
+  "valid_response": {
+    "version": "2026-12-01",
+    "requestId": "shared-fixture-request",
+    "model": "mock-small",
+    "output": "mock:11",
+    "usage": {
+      "inputCharacters": 11,
+      "outputCharacters": 7
+    }
+  },
+  "invalid_requests": [
+    {
+      "id": "unsupported-version",
+      "mutate": "version",
+      "value": "2099-01-01",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "missing-request-id",
+      "mutate": "remove",
+      "field": "requestId",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "empty-request-id",
+      "mutate": "nested-set",
+      "path": [
+        "requestId"
+      ],
+      "value": "",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unknown-top-level-field",
+      "mutate": "add",
+      "field": "unexpected",
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unknown-caller-field",
+      "mutate": "nested-add",
+      "path": [
+        "caller",
+        "tenant"
+      ],
+      "value": "tenant-a",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "missing-nested-caller-service-id",
+      "mutate": "nested-remove",
+      "path": [
+        "caller",
+        "serviceId"
+      ],
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "missing-nested-grant-expiry",
+      "mutate": "nested-remove",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "string-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": "4102444800000",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "fractional-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": 4102444800000.5,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unsafe-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": 9007199254740992,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "negative-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": -1,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "boolean-grant-expiry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "expiresAt"
+      ],
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "fractional-timeout",
+      "mutate": "nested-set",
+      "path": [
+        "constraints",
+        "timeoutMs"
+      ],
+      "value": 1.5,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unsafe-timeout",
+      "mutate": "nested-set",
+      "path": [
+        "constraints",
+        "timeoutMs"
+      ],
+      "value": 9007199254740992,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "negative-timeout",
+      "mutate": "nested-set",
+      "path": [
+        "constraints",
+        "timeoutMs"
+      ],
+      "value": -1,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "boolean-timeout",
+      "mutate": "nested-set",
+      "path": [
+        "constraints",
+        "timeoutMs"
+      ],
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    }
+  ],
+  "invalid_responses": [
+    {
+      "id": "unsupported-version",
+      "mutate": "version",
+      "value": "2099-01-01",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "empty-response-request-id",
+      "mutate": "nested-set",
+      "path": [
+        "requestId"
+      ],
+      "value": "",
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unknown-usage-field",
+      "mutate": "nested-add",
+      "path": [
+        "usage",
+        "extra"
+      ],
+      "value": 1,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "missing-nested-output-count",
+      "mutate": "nested-remove",
+      "path": [
+        "usage",
+        "outputCharacters"
+      ],
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "boolean-input-count",
+      "mutate": "nested-set",
+      "path": [
+        "usage",
+        "inputCharacters"
+      ],
+      "value": true,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "fractional-output-count",
+      "mutate": "nested-set",
+      "path": [
+        "usage",
+        "outputCharacters"
+      ],
+      "value": 1.5,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "unsafe-input-count",
+      "mutate": "nested-set",
+      "path": [
+        "usage",
+        "inputCharacters"
+      ],
+      "value": 9007199254740992,
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "negative-output-count",
+      "mutate": "nested-set",
+      "path": [
+        "usage",
+        "outputCharacters"
+      ],
+      "value": -1,
+      "expected_error": "INVALID_REQUEST"
+    }
+  ]
+}

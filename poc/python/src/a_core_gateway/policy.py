@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+import time
+
+from .contracts import (
+    Caller,
+    CONTRACT_VERSION,
+    GatewayError,
+    Grant,
+    Request,
+    RequestConstraints,
+    RequestInput,
+    normalize_safe_integer,
+)
+
+
+def _non_empty_string(value: object) -> bool:
+    return isinstance(value, str) and len(value) > 0
+
+
+def validate_request(request: Request) -> None:
+    if not isinstance(request, Request):
+        raise GatewayError("INVALID_REQUEST", "Request does not match the gateway contract")
+
+    constraints = request.constraints
+    if constraints is None:
+        constraints = RequestConstraints()
+
+    if (
+        request.version != CONTRACT_VERSION
+        or not _non_empty_string(request.request_id)
+        or not isinstance(request.caller, Caller)
+        or not isinstance(request.grant, Grant)
+        or not _non_empty_string(request.caller.service_id)
+        or not _non_empty_string(request.caller.product_id)
+        or not _non_empty_string(request.capability)
+        or not _non_empty_string(request.model)
+        or not isinstance(request.input, RequestInput)
+        or not isinstance(request.input.prompt, str)
+        or not isinstance(constraints, RequestConstraints)
+        or normalize_safe_integer(constraints.timeout_ms, 1) is None
+        or normalize_safe_integer(constraints.max_retries, 0) is None
+    ):
+        raise GatewayError("INVALID_REQUEST", "Request does not match the gateway contract")
+
+
+def authorize(request: Request) -> None:
+    grant = request.grant
+    expiry = grant.expires_at
+    valid_expiry = normalize_safe_integer(expiry, 0) is not None
+
+    # expires_at is Unix epoch milliseconds in both language implementations.
+    if (
+        not _non_empty_string(grant.subject)
+        or not isinstance(grant.capabilities, tuple)
+        or not all(_non_empty_string(value) for value in grant.capabilities)
+        or not isinstance(grant.allowed_models, tuple)
+        or not all(_non_empty_string(value) for value in grant.allowed_models)
+        or not valid_expiry
+        or expiry <= time.time() * 1000
+        or grant.subject != request.caller.service_id
+        or request.capability not in grant.capabilities
+        or request.model not in grant.allowed_models
+    ):
+        raise GatewayError("POLICY_DENIED", "Invocation grant does not authorize this request")

@@ -17,25 +17,52 @@ permissions:
 
 jobs:
   test:
-    if: ${{ hashFiles('poc/python/src/**/*.py') != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - name: Detect Python source files
+        id: detect
+        shell: bash
+        run: |
+          files="$(git ls-files 'poc/python/src/**/*.py')"
+          if [ -n "$files" ]; then
+            echo "has_sources=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_sources=false" >> "$GITHUB_OUTPUT"
+            echo "No tracked Python source files yet; skipping Python tests."
+          fi
+
+      - name: Set up Python
+        if: steps.detect.outputs.has_sources == 'true'
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Run unit tests
+          python-version: "3.12.10"
+
+      - name: Run unit tests with per-module timeout
+        if: steps.detect.outputs.has_sources == 'true'
         working-directory: poc/python
         env:
           PYTHONPATH: src
-        run: python -m unittest discover -s tests -v
+        shell: bash
+        run: |
+          for test_file in tests/test_*.py; do
+            echo "=== Running $test_file ==="
+            timeout --signal=TERM --kill-after=10s 60s \
+              python -m unittest discover -s tests -p "$(basename "$test_file")" -v || exit $?
+          done
+
       - name: Run evaluation harness
+        if: steps.detect.outputs.has_sources == 'true'
         working-directory: poc/python
         env:
           PYTHONPATH: src
           EVAL_PROVIDER_LATENCY_MS: "2"
         run: python evaluation/run.py
+
       - name: Benchmark harness smoke test
+        if: steps.detect.outputs.has_sources == 'true'
         working-directory: poc/python
         env:
           PYTHONPATH: src

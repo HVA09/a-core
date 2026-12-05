@@ -1,0 +1,9 @@
+[project]
+name = "a-core-python-gateway-poc"
+version = "0.1.0"
+description = "Mock-only Python A Core Model Gateway parity proof of concept"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.unittest]
+start-directory = "tests"
