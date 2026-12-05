@@ -14,7 +14,7 @@ import {
 
 type FixtureCase = {
   id: string;
-  mutate: "version" | "remove" | "add" | "nested-add" | "nested-set";
+  mutate: "version" | "remove" | "add" | "nested-add" | "nested-set" | "nested-remove";
   field?: string;
   path?: string[];
   value?: unknown;
@@ -37,12 +37,14 @@ function mutate(source: object, item: FixtureCase): unknown {
   if (item.mutate === "version") value.version = item.value;
   if (item.mutate === "remove") delete value[item.field!];
   if (item.mutate === "add") value[item.field!] = item.value;
-  if (item.mutate === "nested-add" || item.mutate === "nested-set") {
+  if (item.mutate === "nested-add" || item.mutate === "nested-set" || item.mutate === "nested-remove") {
     let target = value;
     for (const key of item.path!.slice(0, -1)) {
       target = target[key] as Record<string, unknown>;
     }
-    target[item.path!.at(-1)!] = item.value;
+    const leaf = item.path!.at(-1)!;
+    if (item.mutate === "nested-remove") delete target[leaf];
+    else target[leaf] = item.value;
   }
   return value;
 }
