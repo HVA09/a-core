@@ -28,7 +28,7 @@ def make_request(request_id: str, prompt: str, timeout_ms: int = 500, retries: i
             "a-core-parity-test",
             ("model.invoke",),
             (model,),
-            (time.time() + 60) * 1000,
+            int((time.time() + 60) * 1000),
         ),
         model=model,
         input=RequestInput(prompt),
