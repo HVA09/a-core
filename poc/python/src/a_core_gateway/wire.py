@@ -38,6 +38,13 @@ def _string(value: object, field: str) -> str:
     return value
 
 
+def _non_empty_string(value: object, field: str) -> str:
+    result = _string(value, field)
+    if not result:
+        raise GatewayError("INVALID_REQUEST", f"{field} must not be empty")
+    return result
+
+
 def _integer(value: object, field: str, minimum: int) -> int:
     normalized = normalize_safe_integer(value, minimum)
     if normalized is None:
@@ -119,7 +126,7 @@ def request_from_dict(value: object) -> Request:
 
     return Request(
         version=version,
-        request_id=_string(data["requestId"], "requestId"),
+        request_id=_non_empty_string(data["requestId"], "requestId"),
         caller=Caller(
             service_id=_string(caller_data["serviceId"], "caller.serviceId"),
             product_id=_string(caller_data["productId"], "caller.productId"),
