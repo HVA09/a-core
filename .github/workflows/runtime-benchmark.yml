@@ -1,6 +1,13 @@
 name: A Core Runtime Benchmark
 
 on:
+  push:
+    branches:
+      - feat/runtime-benchmark-protocol
+    paths:
+      - "tools/benchmark/**"
+      - "poc/typescript/benchmark/**"
+      - ".github/workflows/runtime-benchmark.yml"
   pull_request:
     paths:
       - "tools/benchmark/**"
