@@ -66,7 +66,7 @@ jobs:
         run: python -m unittest discover -s python-runtime/poc/python/tests -v
 
       - name: Benchmark coordinator smoke test
-        if: github.event_name != 'workflow_dispatch' || inputs.mode == 'smoke'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[run-benchmark]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'smoke')
         run: >-
           python tools/benchmark/compare_runtimes.py
           --python-root python-runtime/poc/python
@@ -74,7 +74,7 @@ jobs:
           --smoke
 
       - name: Full runtime comparison protocol
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
+        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-benchmark]'))
         run: >-
           python tools/benchmark/compare_runtimes.py
           --python-root python-runtime/poc/python
