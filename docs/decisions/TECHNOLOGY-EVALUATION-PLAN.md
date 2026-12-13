@@ -257,3 +257,5 @@ The following remain deferred and unimplemented:
 - A final language/runtime, hosting, or provider selection.
 
 The mock PoCs continue to trust in-process caller/grant objects supplied by their test harnesses. Passing unit tests, CodeQL, and synthetic benchmarks does not make either implementation production-ready. Any production-facing decision requires the security, integration, operational, privacy, and owner-approval gates described in the ADRs.
+
+The documentation and repository-hygiene baseline described in this plan is tracked separately in PR #9, which is currently open and Ready for review; it is not merged and does not change the implementation status or authorize any deferred security control. Its proposed documents remain subject to explicit owner approval before any implementation work.
