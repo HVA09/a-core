@@ -111,7 +111,7 @@ def parse_gnu_time(stderr: str) -> dict[str, float | int | None]:
 
 def quartile_summary(values: list[float]) -> dict[str, float]:
     if not values:
-        return {"median": 0.0, "q1": 0.0, "q3": 0.0, "iqr": 0.0}
+        raise ValueError("Cannot summarize an empty metric sample; measurement is unavailable")
     if len(values) == 1:
         median = q1 = q3 = values[0]
     else:
@@ -225,17 +225,42 @@ def run_trial(
     except json.JSONDecodeError as error:
         raise RuntimeError(f"{runtime} emitted invalid JSON; see {stdout_path}") from error
 
-    result = report.get("results", {})
+    if not isinstance(report, dict) or not isinstance(report.get("results"), dict):
+        raise RuntimeError(f"{runtime} emitted a JSON object without a results object; see {stdout_path}")
+    result = report["results"]
     if (
-        result.get("attempted") != requests
+        type(result.get("attempted")) is not int
+        or type(result.get("completed")) is not int
+        or type(result.get("errorCount")) is not int
+        or result.get("attempted") != requests
         or result.get("completed") != requests
         or result.get("errorCount") != 0
+        or result.get("failures") not in ([], None)
     ):
         raise RuntimeError(
             f"{runtime} did not complete the full workload; see {stdout_path}"
         )
 
-    result["errorRate"] = (result.get("errorCount", 0) / result.get("attempted", 1))
+    profiler_metrics = parse_gnu_time(completed.stderr)
+    required_profiler_fields = ("userCpuSeconds", "systemCpuSeconds", "totalCpuSeconds", "peakRssKiB")
+    missing_profiler_fields = [
+        field for field in required_profiler_fields
+        if profiler_metrics.get(field) is None
+    ]
+    if missing_profiler_fields:
+        raise RuntimeError(
+            "GNU time output is missing required profiler fields: "
+            + ", ".join(missing_profiler_fields)
+            + f"; see {stderr_path}"
+        )
+    if any(
+        not isinstance(profiler_metrics[field], (int, float))
+        or profiler_metrics[field] < 0
+        for field in required_profiler_fields
+    ):
+        raise RuntimeError(f"GNU time output contains invalid profiler values; see {stderr_path}")
+
+    result["errorRate"] = result["errorCount"] / result["attempted"]
     return {
         "runtime": runtime,
         "phase": phase,
@@ -243,7 +268,7 @@ def run_trial(
         "configuration": report.get("configuration"),
         "runtimeInfo": report.get("runtime"),
         "results": result,
-        "process": parse_gnu_time(completed.stderr),
+        "process": profiler_metrics,
         "rawJson": str(stdout_path.relative_to(output_root)),
         "profilerOutput": str(stderr_path.relative_to(output_root)),
     }
@@ -261,7 +286,9 @@ def summarize(runs: list[dict[str, Any]]) -> dict[str, Any]:
     }
     summary: dict[str, Any] = {"measuredRuns": len(runs)}
     for name, getter in metric_map.items():
-        values = [getter(run) for run in runs if getter(run) is not None]
+        values = [getter(run) for run in runs]
+        if any(value is None for value in values):
+            raise ValueError(f"Required benchmark metric {name} is missing from one or more trials")
         summary[name] = quartile_summary(values)
     return summary
 
