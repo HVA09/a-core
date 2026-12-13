@@ -76,7 +76,7 @@ The verified grant must bind at least:
 | `resource_scope` | Optional, explicit resource references required by that capability; never treated as proof by themselves |
 | `constraints` | Maximum input/output, deadline, model/data-region restrictions, and budget ceilings where applicable |
 | `iat`, `nbf`, `exp` | Issued-at, not-before, and short expiry timestamps |
-| `jti` | Unique grant identifier for audit and replay controls |
+| `jti` | Required unique identifier for every grant; persistent replay state is applied where the capability's replay policy requires it |
 | `policy_version` | Product authorization policy version or decision reference |
 
 The verifier must validate the signature against the separately configured grant-issuer allowlist and trusted key set, enforce an explicit algorithm allowlist, reject algorithm/key confusion, and support key rotation. Do not reuse workload-identity trust configuration implicitly. The grant must be bound to the already authenticated service identity; a valid grant presented by a different service must be rejected.
