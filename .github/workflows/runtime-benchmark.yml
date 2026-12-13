@@ -42,7 +42,7 @@ jobs:
           ref: 4ed9a1ac2a38f86e90b5283aebc0a5f172941fba
           path: python-runtime
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.16.0
           cache: npm
