@@ -155,6 +155,9 @@ export class ModelGateway {
     let errorCode: GatewayErrorCode | "INTERNAL" | undefined;
     try {
       release = await this.semaphore.acquire(signal);
+      // A queued invocation may outlive its grant; re-check authorization at dispatch.
+      authorize(request);
+      this.validateCatalog(request.model);
       const retries = Math.min(
         Math.max(0, request.constraints?.maxRetries ?? 0),
         this.maxRetries
