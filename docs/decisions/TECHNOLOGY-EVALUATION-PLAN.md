@@ -116,7 +116,9 @@ After the spike, update or supersede ADR-0001 with:
 
 ## 10. Historical progress snapshot — 2026-12-02 (superseded; not a decision)
 
-Two mock-only parity spikes now exist on separate Draft pull requests:
+> Historical record only. The PR states and branch positions below describe the repository on 2026-12-02 and are not current status. PR #2 was later closed as superseded; PR #3 was later merged. The current implementation status is recorded in Section 13.
+
+At the time of this snapshot, two mock-only parity spikes existed on separate Draft pull requests:
 
 - TypeScript: PR #2 — https://github.com/HVA09/a-core/pull/2
 - Python: PR #3 — https://github.com/HVA09/a-core/pull/3
@@ -163,9 +165,11 @@ A repeatable runtime benchmark procedure is documented in [BENCHMARK-PROTOCOL.md
 - These CodeQL runs were historical attempts and are superseded by the successful latest-head runs recorded in Section 11.
 
 
-## 11. Current evidence snapshot — 2026-12-04 (not a decision)
+## 11. Historical evidence snapshot — 2026-12-04 (superseded; not a decision)
 
-The two mock-only candidate spikes remain separate, open Draft pull requests. Neither has been merged or approved for production.
+> Historical record only. The PR states, heads, and CI status below are as of 2026-12-04 and must not be read as current repository status. PR #2 was later closed as superseded; PR #3 was later merged. See Section 13 for current implementation status.
+
+At the time of this snapshot, the two mock-only candidate spikes were separate open Draft pull requests. Neither was approved for production.
 
 - Previous TypeScript snapshot (superseded): `ccefb385a9761f6d966f2e48c6cbf186d2704404`.
 - Python parity candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `51754593fd3401b561bc517fc158ccdbce1565fe`.
@@ -211,9 +215,11 @@ The coordinated benchmark completed all 9 workload profiles. It collected 180 me
 **Current decision remains deferred.** No runtime, framework, model provider, database, or hosting platform is approved. The TypeScript API-facing hypothesis remains provisional; Python remains a parity candidate. No production resources or paid services are authorized by this evaluation.
 
 
-## 12. Latest parity and CI snapshot — 2026-12-04 (not a decision)
+## 12. Historical parity and CI snapshot — 2026-12-04 (superseded; not a decision)
 
-The two candidate implementations remain separate open Draft pull requests. Neither is merged, production-ready, or approved for runtime selection.
+> Historical record only. The PR states, branch positions, and workflow statuses below are frozen as of 2026-12-04. PR #2 was later closed as superseded; PR #3 was later merged. The workflow statuses below are not current checks. See Section 13 for the current implementation status.
+
+At the time of this snapshot, the two candidate implementations were separate open Draft pull requests. Neither was production-ready or approved for runtime selection.
 
 - TypeScript candidate: [PR #2](https://github.com/HVA09/a-core/pull/2), latest head `d1c376d294315346157e60014ba28cbe7762d529`; 91 commits ahead of `main`, 0 behind.
 - Python candidate: [PR #3](https://github.com/HVA09/a-core/pull/3), head `c553d8180edb8ed7805d6ae793f40427a84e148d`; 88 commits ahead of `main`, 0 behind.
