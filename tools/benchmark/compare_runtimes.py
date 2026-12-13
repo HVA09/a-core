@@ -276,20 +276,20 @@ def run_trial(
 
 def summarize(runs: list[dict[str, Any]]) -> dict[str, Any]:
     metric_map = {
-        "throughputRequestsPerSecond": lambda run: float(run["results"]["throughputRequestsPerSecond"]),
-        "latencyP50Ms": lambda run: float(run["results"]["latencyMs"]["p50"]),
-        "latencyP95Ms": lambda run: float(run["results"]["latencyMs"]["p95"]),
-        "latencyP99Ms": lambda run: float(run["results"]["latencyMs"]["p99"]),
-        "latencyMaxMs": lambda run: float(run["results"]["latencyMs"]["max"]),
-        "processCpuSeconds": lambda run: float(run["process"]["totalCpuSeconds"]),
-        "peakRssKiB": lambda run: float(run["process"]["peakRssKiB"]),
+        "throughputRequestsPerSecond": lambda run: run["results"]["throughputRequestsPerSecond"],
+        "latencyP50Ms": lambda run: run["results"]["latencyMs"]["p50"],
+        "latencyP95Ms": lambda run: run["results"]["latencyMs"]["p95"],
+        "latencyP99Ms": lambda run: run["results"]["latencyMs"]["p99"],
+        "latencyMaxMs": lambda run: run["results"]["latencyMs"]["max"],
+        "processCpuSeconds": lambda run: run["process"]["totalCpuSeconds"],
+        "peakRssKiB": lambda run: run["process"]["peakRssKiB"],
     }
     summary: dict[str, Any] = {"measuredRuns": len(runs)}
     for name, getter in metric_map.items():
         values = [getter(run) for run in runs]
         if any(value is None for value in values):
             raise ValueError(f"Required benchmark metric {name} is missing from one or more trials")
-        summary[name] = quartile_summary(values)
+        summary[name] = quartile_summary([float(value) for value in values])
     return summary
 
 
