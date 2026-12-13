@@ -79,7 +79,7 @@ The verified grant must bind at least:
 | `jti` | Unique grant identifier for audit and replay controls |
 | `policy_version` | Product authorization policy version or decision reference |
 
-The verifier must validate the signature against an allowlisted issuer and trusted key set, enforce an explicit algorithm allowlist, reject algorithm/key confusion, and support key rotation. The grant must be bound to the authenticated service identity; a valid grant presented by a different service must be rejected.
+The verifier must validate the signature against the separately configured grant-issuer allowlist and trusted key set, enforce an explicit algorithm allowlist, reject algorithm/key confusion, and support key rotation. Do not reuse workload-identity trust configuration implicitly. The grant must be bound to the already authenticated service identity; a valid grant presented by a different service must be rejected.
 
 A grant is an upper bound, not an instruction to bypass A Core policy. A Core may narrow or deny the request but must never broaden the grant.
 
