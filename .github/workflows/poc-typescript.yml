@@ -1,0 +1,41 @@
+name: TypeScript Mock Gateway PoC
+
+on:
+  pull_request:
+    paths:
+      - "poc/typescript/**"
+      - ".github/workflows/poc-typescript.yml"
+  push:
+    branches:
+      - "feat/typescript-gateway-foundation"
+    paths:
+      - "poc/typescript/**"
+      - ".github/workflows/poc-typescript.yml"
+      - ".github/dependabot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - name: Install dependencies
+        working-directory: poc/typescript
+        run: npm ci --no-audit --no-fund
+      - name: Audit npm dependency tree
+        working-directory: poc/typescript
+        run: npm audit --audit-level=high
+      - name: Build and test
+        working-directory: poc/typescript
+        run: npm test
+      - name: Gateway evaluation harness
+        working-directory: poc/typescript
+        env:
+          EVAL_PROVIDER_LATENCY_MS: "2"
+        run: npm run evaluate
