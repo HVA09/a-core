@@ -1,0 +1,97 @@
+name: A Core Runtime Benchmark
+
+on:
+  push:
+    branches:
+      - feat/runtime-benchmark-protocol
+    paths:
+      - "tools/benchmark/**"
+      - "poc/typescript/benchmark/**"
+      - ".github/workflows/runtime-benchmark.yml"
+  pull_request:
+    paths:
+      - "tools/benchmark/**"
+      - "poc/typescript/benchmark/**"
+      - ".github/workflows/runtime-benchmark.yml"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Benchmark protocol to execute
+        required: true
+        type: choice
+        options:
+          - smoke
+          - full
+        default: smoke
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout benchmark coordinator and TypeScript foundation
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Python Gateway
+        uses: actions/checkout@v4
+        with:
+          repository: HVA09/a-core
+          ref: 4ed9a1ac2a38f86e90b5283aebc0a5f172941fba
+          path: python-runtime
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+          cache-dependency-path: poc/typescript/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.12.10
+
+      - name: Install locked TypeScript dependencies
+        working-directory: poc/typescript
+        run: npm ci --no-audit --no-fund
+
+      - name: Test benchmark coordinator validation
+        run: python -m unittest discover -s tools/benchmark -p 'test_*.py' -v
+
+      - name: Run TypeScript acceptance suite
+        working-directory: poc/typescript
+        run: npm test
+
+      - name: Run pinned Python Gateway acceptance suite
+        env:
+          PYTHONPATH: python-runtime/poc/python/src
+        run: python -m unittest discover -s python-runtime/poc/python/tests -v
+
+      - name: Benchmark coordinator smoke test
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[run-benchmark]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'smoke')
+        run: >-
+          python tools/benchmark/compare_runtimes.py
+          --python-root python-runtime/poc/python
+          --output benchmark-results
+          --smoke
+
+      - name: Full runtime comparison protocol
+        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-benchmark]'))
+        run: >-
+          python tools/benchmark/compare_runtimes.py
+          --python-root python-runtime/poc/python
+          --output benchmark-results
+          --warmups 3
+          --runs 10
+          --requests 1000
+          --provider-latency-ms 2
+
+      - name: Preserve raw benchmark results and environment manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-core-runtime-benchmark
+          path: benchmark-results/
+          if-no-files-found: warn
+          retention-days: 30
