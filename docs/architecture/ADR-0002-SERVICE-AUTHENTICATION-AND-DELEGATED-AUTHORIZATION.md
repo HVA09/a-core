@@ -115,7 +115,7 @@ The review must document:
 
 ## 5. Delegated grant format and validation
 
-The product-issued grant is a separate authorization artifact. Its encoding remains open: a signed JWS/JWT or an equivalent signed envelope may be selected after evaluating library support, canonicalization, algorithm policy, claim semantics, and interoperability.
+The product-issued grant is a separate authorization artifact. Its encoding remains open: a signed JWS/JWT or an equivalent signed envelope may be selected after evaluating library support, canonicalization, algorithm policy, claim semantics, and interoperability. The workload-identity issuer and the product grant issuer are distinct trust relationships: configure separate issuer allowlists and trusted key sets, and never treat a workload identity credential as delegated authorization or a grant as workload authentication.
 
 Regardless of encoding, the grant verifier must enforce:
 
@@ -124,7 +124,7 @@ Regardless of encoding, the grant verifier must enforce:
 - A binding between grant subject and the already authenticated workload identity.
 - Explicit `product_id`, `environment`, tenant scope, capability set, and capability-required resource scope.
 - Contract/policy version and bounded `iat`, `nbf`, and `exp` semantics.
-- Unique grant identifier (`jti`) where replay policy requires it.
+- Require a unique grant identifier (`jti`) for every grant. Persistent/atomic replay state is required when the capability's replay policy requires it; the identifier alone does not provide exactly-once execution.
 - Constraints for model allowlists, data region, input/output limits, deadline, rate, concurrency, and budget where applicable.
 - Rejection of unknown critical claims, malformed encodings, duplicate/ambiguous claim representations, and unsupported contract versions.
 - No algorithm negotiation controlled by the token and no remote key URL supplied by the token.
