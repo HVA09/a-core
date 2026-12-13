@@ -56,9 +56,14 @@ jobs:
         working-directory: poc/typescript
         run: npm ci --no-audit --no-fund
 
-      - name: Build TypeScript gateway
+      - name: Run TypeScript acceptance suite
         working-directory: poc/typescript
-        run: npm run build
+        run: npm test
+
+      - name: Run pinned Python Gateway acceptance suite
+        env:
+          PYTHONPATH: python-runtime/poc/python/src
+        run: python -m unittest discover -s python-runtime/poc/python/tests -v
 
       - name: Benchmark coordinator smoke test
         if: github.event_name == 'pull_request' || inputs.mode == 'smoke'
