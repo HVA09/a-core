@@ -149,6 +149,49 @@ test("enforces deadlines when an adapter ignores abort and retains its concurren
   assert.equal(calls, 2);
 });
 
+test("rechecks grant expiry after waiting for a concurrency slot", async () => {
+  let calls = 0;
+  let signalFirstStarted!: () => void;
+  let releaseFirst!: () => void;
+  const firstStarted = new Promise<void>(resolve => { signalFirstStarted = resolve; });
+  const firstOperation = new Promise<void>(resolve => { releaseFirst = resolve; });
+  const provider: ProviderAdapter = {
+    providerId: "queued-grant-expiry",
+    async generate() {
+      calls++;
+      if (calls === 1) {
+        signalFirstStarted();
+        await firstOperation;
+      }
+      return { text: "ok" };
+    }
+  };
+  const gateway = createGateway({ provider, maxConcurrency: 1 });
+  const first = gateway.invoke(request({
+    requestId: "holds-slot",
+    constraints: { timeoutMs: 1_000, maxRetries: 0 }
+  }));
+  await firstStarted;
+
+  const expiredWhileQueued = gateway.invoke(request({
+    requestId: "grant-expires-in-queue",
+    grant: {
+      subject: "a-chat-api",
+      capabilities: ["model.invoke"],
+      allowedModels: ["mock-small"],
+      expiresAt: Date.now() + 25
+    },
+    constraints: { timeoutMs: 500, maxRetries: 0 }
+  }));
+  await wait(40);
+  releaseFirst();
+  await first;
+  await assert.rejects(expiredWhileQueued, (error: unknown) =>
+    error instanceof GatewayError && error.code === "POLICY_DENIED"
+  );
+  assert.equal(calls, 1, "expired queued grants must never reach the provider");
+});
+
 test("propagates caller cancellation", async () => {
   const gateway = createGateway({ provider: new MockProvider(100) });
   const controller = new AbortController();
