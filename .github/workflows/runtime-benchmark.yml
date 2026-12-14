@@ -33,10 +33,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout benchmark coordinator and TypeScript foundation
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout pinned Python Gateway
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: HVA09/a-core
           ref: 4ed9a1ac2a38f86e90b5283aebc0a5f172941fba
