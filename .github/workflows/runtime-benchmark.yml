@@ -33,22 +33,22 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout benchmark coordinator and TypeScript foundation
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout pinned Python Gateway
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: HVA09/a-core
           ref: 4ed9a1ac2a38f86e90b5283aebc0a5f172941fba
           path: python-runtime
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.16.0
           cache: npm
           cache-dependency-path: poc/typescript/package-lock.json
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: 3.12.10
 
@@ -89,7 +89,7 @@ jobs:
 
       - name: Preserve raw benchmark results and environment manifest
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: a-core-runtime-benchmark
           path: benchmark-results/
