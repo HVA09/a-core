@@ -1,60 +1,94 @@
 # A Core Implementation Roadmap
 
-This roadmap is gated. A later phase starts only when its exit criteria are met.
+This roadmap is gated and reflects the repository state as of 2026-12-15. A later phase starts only when its exit criteria are met. Historical plan snapshots must not override the current status recorded here and in [TECHNOLOGY-EVALUATION-PLAN.md](../decisions/TECHNOLOGY-EVALUATION-PLAN.md).
 
 ## Phase 0 — Repository and architecture baseline
-- [x] Private repository created and verified.
-- [x] Initial architecture, security boundaries, and integration principles documented.
-- [x] Initial repository hygiene and CodeQL workflow added.
-- [ ] Review and approve baseline pull request.
-- [ ] Verify repository settings: branch protection, secret scanning, private vulnerability reporting, and least-privilege Actions permissions.
 
-Exit: architecture boundaries accepted and repository controls verified.
+**Status: Partially complete**
+
+- [x] Repository and default branch established.
+- [x] Architecture, product ownership boundaries, security principles, and integration contracts documented.
+- [x] GitHub Actions CI and CodeQL workflows established.
+- [x] Mock-only development path available without provider credentials or paid services.
+- [ ] Verify branch protection and required-review settings.
+- [ ] Verify least-privilege Actions permissions and repository security settings, including private vulnerability reporting.
+
+Exit: repository controls are verified and the architecture baseline is accepted. Do not mark complete based only on the existence of workflows or security-policy files.
 
 ## Phase 1 — Requirements and technology proof
-- [ ] Define representative workloads and expected throughput/latency.
-- [ ] Confirm data residency, retention, and provider constraints.
-- [ ] Compare TypeScript, Python, and justified polyglot options.
-- [ ] Build a mock-only Model Gateway proof of concept.
-- [ ] Define API contract versioning and error taxonomy.
-- [ ] Record technology decision in an ADR.
 
-Exit: approved stack and measurable acceptance criteria; no paid infrastructure required.
+**Status: In progress; runtime decision deferred**
+
+- [x] Initial language-neutral Gateway contracts and error conventions documented.
+- [x] Mock-only TypeScript and Python Gateway foundations integrated into `main`.
+- [x] Cross-runtime synthetic benchmark protocol and coordinator integrated.
+- [ ] Complete CORE-001 source-backed inventory of active product capabilities, ownership, tests, and gaps.
+- [ ] Establish representative workload and operational requirements from approved use cases.
+- [ ] Obtain decision-grade comparative measurements under controlled, comparable conditions.
+- [ ] Record an approved runtime decision in a superseding ADR.
+
+Exit: approved runtime choice backed by requirements, security acceptance, repeatable measurements, and an ADR. Current shared-runner synthetic benchmark results are explicitly non-decision-grade and do not satisfy this gate.
 
 ## Phase 2 — Gateway foundation
-- [ ] Implement request validation and normalized response/error schemas.
-- [ ] Implement mock provider adapter and adapter contract tests.
-- [ ] Implement model catalog metadata and allowlist.
-- [ ] Implement deadlines, cancellation, retry limits, concurrency limits, and budget enforcement.
-- [ ] Add redacted logs, metrics, and trace correlation.
 
-Exit: mock-backed gateway passes contract, security, and reliability tests.
+**Status: Mock foundation implemented; production security gates remain open**
+
+- [x] Mock provider abstraction and model/capability validation implemented.
+- [x] Mock-grant validation and fail-closed negative cases covered by tests.
+- [x] Bounded concurrency, deadlines/cancellation, retry controls, and regression coverage implemented in the mock foundation.
+- [x] TypeScript and Python CI acceptance paths established.
+- [ ] Define and implement authenticated service ingress.
+- [ ] Implement cryptographic verification of scoped delegated grants, including expiry, revocation, and replay protection.
+- [ ] Complete production-grade telemetry/redaction and operational acceptance.
+- [ ] Complete independent security review of the production-facing trust boundary.
+
+Exit: the mock-backed contract suite and security/reliability tests pass, and separately approved service-authentication controls are implemented and reviewed. Passing mock tests alone does not satisfy production readiness.
 
 ## Phase 3 — Specialist capabilities
-- [ ] Implement one specialist at a time, starting with software engineering.
-- [ ] Define specialist input/output schemas and bounded capability policies.
-- [ ] Add evaluation datasets and safety regression suites.
-- [ ] Add additional specialists only after the first is measured and stable.
 
-Exit: each specialist meets its documented capability and safety gates.
+**Status: Deferred pending owner-approved requirements**
+
+- [ ] Complete CORE-003 requirements and acceptance criteria through an explicit owner decision.
+- [ ] Define per-specialist input/output contracts and server-enforced tool allowlists.
+- [ ] Bind every capability to an owner, resource scope, trust classification, and approval mode.
+- [ ] Add evaluation datasets, negative authorization tests, prompt-injection tests, and safety regression suites.
+- [ ] Implement one specialist at a time only after its gates are approved.
+
+Exit: each specialist meets its approved capability, authorization, evaluation, and safety criteria. No specialist or T2/T3 external action is authorized by this roadmap alone.
 
 ## Phase 4 — Product integration
-- [ ] Publish versioned API/SDK contract.
-- [ ] Integrate through a non-production product environment with explicit service identity and grants.
-- [ ] Test authorization failure, tenant isolation, timeout, provider outage, and usage accounting.
+
+**Status: Not started**
+
+- [ ] Publish a versioned service API/SDK contract after runtime and authentication decisions.
+- [ ] Obtain explicit product-owner approval for a non-production integration scope.
+- [ ] Integrate through a non-production environment with explicit service identity and scoped grants.
+- [ ] Test authorization failure, tenant isolation, revocation, timeout, provider outage, cancellation, and usage accounting.
 - [ ] Document operational ownership and incident response.
 
-Exit: product integration passes security and operational acceptance. Product-owned data and authorization remain in the product.
+Exit: product integration passes security and operational acceptance. Product-owned identity, conversations, files, projects, permissions, and product-specific memory/retrieval remain owned by the product. A Core work must not modify A chat.
 
 ## Phase 5 — Production readiness
-- [ ] Threat model and security review.
-- [ ] Load, resilience, and cost tests.
-- [ ] Retention, privacy, and provider contractual review.
-- [ ] Deployment and rollback runbooks.
-- [ ] Explicit approval for production infrastructure and spend.
 
-Exit: production approval from the project owner and operational owner.
+**Status: Not started; requires separate explicit approval**
+
+- [ ] Threat model and independent security review.
+- [ ] Load, resilience, capacity, and cost tests on an approved environment.
+- [ ] Privacy, retention, residency, and provider-contractual review.
+- [ ] Deployment, monitoring, incident response, and rollback runbooks.
+- [ ] Explicit approval for production infrastructure, provider usage, and spend.
+
+Exit: production approval from the project owner and operational owner. No paid resource, provider credential, or production deployment is authorized by this roadmap.
+
+## Current sequencing rules
+
+1. Finish CORE-001 before deciding CORE-002 or starting specialist implementation.
+2. Keep one active PR per independent workstream; avoid overlapping branches and dependency changes.
+3. Rebase or merge main into active branches before final review and resolve conflicts immediately.
+4. Verify PR monitor/bot instructions, issue comments, review submissions, and inline threads against the actual diff and tests.
+5. Run the complete relevant test suite and CodeQL on the exact proposed head.
+6. Merge only after all acceptance gates pass and the project owner explicitly approves that specific merge.
 
 ## Explicit exclusions
 
-This roadmap does not authorize changes to A chat, the unified governance repository, or any paid/production infrastructure.
+This roadmap does not authorize changes to A chat, the unified governance repository, paid/production infrastructure, live provider calls, or expansion of external tool permissions.

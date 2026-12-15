@@ -243,19 +243,58 @@ The Python implementation now uses one shared safe-integer normalizer for direct
 The shared-hosted-runner benchmark remains provisional and non-decision-grade. Repeat it on a dedicated, pinned runner before selecting a runtime. Real-provider behavior, model quality, production capacity/cost, authenticated service ingress, cryptographically verified grants, streaming, and independent security review remain open acceptance gates. No runtime, provider, database, or hosting platform is approved. No changes to A chat or the governance repository are included.
 
 
-## 13. Current implementation status — 2026-12-13 (status snapshot, not a runtime decision)
+## 13. Current implementation status — 2026-12-15 (status snapshot, not a runtime decision)
 
-The mock-only Python Gateway foundation was merged through PR #3, the TypeScript Gateway foundation through PR #7, and the dependent cross-runtime benchmark protocol through PR #8. These merges establish reproducible mock implementations and a benchmark harness; they do not approve a production runtime or deployment architecture.
+This section supersedes the historical PR-state statements in Sections 10–12. Those sections remain immutable historical evidence and must not be read as current repository status.
 
-The latest full cross-runtime benchmark used a shared GitHub-hosted runner and synthetic provider latency. Its report correctly sets `decisionGrade: false`; background runner load and CPU quota were not controlled. The measurements show workload-dependent results, including material TypeScript throughput/latency degradation for the largest prompt profile at high concurrency. Treat that profile as a follow-up optimization target, not as a runtime-selection decision.
+### 13.1 Integrated repository work
 
-The following remain deferred and unimplemented:
-- Network workload authentication and cryptographic delegated-grant verification.
-- Production key/certificate lifecycle, revocation, and atomic replay protection.
-- Real provider credentials or provider integrations.
-- Production telemetry export, deployment infrastructure, and capacity/cost validation.
-- A final language/runtime, hosting, or provider selection.
+The following A Core pull requests are merged into `main`:
 
-The mock PoCs continue to trust in-process caller/grant objects supplied by their test harnesses. Passing unit tests, CodeQL, and synthetic benchmarks does not make either implementation production-ready. Any production-facing decision requires the security, integration, operational, privacy, and owner-approval gates described in the ADRs.
+- PR #1 — initial architecture, contracts, security boundaries, and CI baseline.
+- PR #3 — mock Python Gateway foundation.
+- PR #4 — `actions/setup-python` workflow maintenance.
+- PR #7 — TypeScript Gateway foundation.
+- PR #8 — cross-runtime benchmark protocol and coordinator.
+- PR #9 — proposed security, integration, and technology-evaluation documentation.
+- PR #10 — `actions/setup-node` workflow maintenance.
+- PR #6 — `actions/checkout` workflow maintenance.
+- PR #11 — Node.js type-definition dependency update.
+- PR #12 — TypeScript 7 compatibility and compiler configuration.
 
-The documentation and repository-hygiene baseline described in this plan is tracked separately in PR #9, which is currently open and Ready for review; it is not merged and does not change the implementation status or authorize any deferred security control. Its proposed documents remain subject to explicit owner approval before any implementation work.
+PR #2 was closed without merging after its implementation was superseded by focused PRs #7, #8, and #9. PR #5 was closed without merging after its dependency update was superseded. These closures did not delete the source branches or authorize merging obsolete work.
+
+As of this snapshot, the repository has no open pull requests. The default branch is `main`, and the repository is public. The post-merge CodeQL run for PR #12's merge commit `cfeb81a34efa949eae899c1789940a3065a89559` completed successfully for both Python and JavaScript/TypeScript analyses (workflow run [49188082019](https://github.com/HVA09/a-core/actions/runs/49188082019)). The workflow's SARIF-preservation steps succeeded; this status statement does not claim that the downloaded SARIF payloads were independently inspected.
+
+### 13.2 Implemented mock-only capabilities
+
+- Python and TypeScript mock Gateway foundations are present in the repository.
+- The TypeScript Gateway includes request validation, model/capability checks, scoped mock-grant handling, provider abstraction, bounded concurrency, cancellation/deadline behavior, and acceptance tests.
+- The benchmark coordinator and cross-runtime comparison tooling are present. The workflow supports smoke validation and controlled full synthetic runs.
+- TypeScript 7.0.2 is configured with the Node16 module/module-resolution pair; the Node type definitions are updated.
+- GitHub Actions workflows use the current pinned action versions recorded in their merged maintenance PRs.
+
+These are local/mock and CI capabilities. They do not establish an authenticated service boundary or production-grade authorization.
+
+### 13.3 Decisions and controls still deferred
+
+The following remain unimplemented or unapproved:
+
+- Authenticated network ingress and cryptographically verified delegated grants.
+- Production key/certificate lifecycle, revocation, replay protection, and trusted service identity.
+- Real provider credentials, live model calls, and provider-specific data-handling agreements.
+- Production telemetry export, deployment infrastructure, capacity planning, and cost validation.
+- Final language/runtime, model provider, database, vector store, or hosting selection.
+- Autonomous external tool execution or cross-product memory.
+
+The cross-runtime full benchmark used a shared GitHub-hosted runner and synthetic provider behavior. Its report explicitly sets `decisionGrade: false`. The observed workload-dependent TypeScript degradation at the largest prompt profile and high concurrency remains an optimization/investigation item, not evidence for selecting Python or TypeScript. Do not use these measurements to claim production capacity or cost.
+
+### 13.4 Current gates
+
+1. Complete CORE-001's source-backed capability inventory against the current product-owned implementation, recording source paths, tests, ownership, trust boundaries, and known gaps. A Core may read A chat as a reference only; no A chat changes are in scope.
+2. Keep CORE-002 deferred until CORE-001 establishes representative requirements and the benchmark evidence is decision-grade.
+3. Keep specialist-agent implementation and tool-registry enforcement deferred until their owner-approved requirements, per-agent allowlists, resource scopes, approval modes, and negative tests exist.
+4. Treat the security and integration documents merged through PR #9 as proposed design baselines, not implementation authorization.
+5. Require exact-head tests, CodeQL, review of monitor/bot instructions and review threads, and explicit owner approval before merging any future PR.
+
+No production integration, paid resource, provider credential, or product-side change is authorized by this status snapshot.
