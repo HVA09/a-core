@@ -1,6 +1,6 @@
 # CORE-001 — Source-backed capability inventory
 
-**Status:** Partial inventory; source review completed for the capability groups below.  
+**Status:** Source-backed capability inventory and scope disposition completed for the pinned A chat snapshot; independent review is pending.  
 **Review date:** 2026-12-15  
 **Reference repository:** `HVA09/ai-chat-app`, read-only  
 **Reference commit:** `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` (main)  
@@ -74,7 +74,7 @@ The following status is read-only reconciliation against `HVA09-unified-ecosyste
 - Source paths and test paths were checked against A chat main at the exact reference commit above.
 - This is a documentation-only A Core change. No A chat test suite was run; test names above are evidence of existing test coverage locations, not claims that those tests passed in this session.
 - No A chat or governance repository files, workflows, settings, credentials, or branches were modified.
-- Before this inventory is treated as complete, extend it to cover the remaining CORE-001 domains (provider/model catalog, auth/session boundaries, project/workspace ACL and sharing, storage lifecycle, observability/audit, and deployment/runtime assumptions) and record their source/test evidence.
+- CORE-001 scope coverage is now reconciled against all 28 router modules and 47 service implementation modules in the pinned tree. The final disposition below identifies reviewed in-scope capabilities, product-owned modules excluded from reusable A Core extraction, and each remaining product-test or external-owner gap. This is a source-backed inventory, not a test execution or security certification.
 
 ## Route/service tree index — exact A chat main snapshot
 
@@ -232,7 +232,7 @@ The following is a first-pass filename-level map based on the exact tree snapsho
 | OAuth, email, webhook and payment adapters | `test_oauth.py`, `test_email_service.py`, `test_webhooks.py`, `test_billing.py` |
 | Audit, analytics and observability | `test_audit.py`, `test_workspace_audit.py`, `test_posthog_analytics.py`, `test_latency_analytics.py`, `test_observability.py` |
 
-**Unresolved mapping work:** inspect each listed router/service implementation and test body to confirm route registration, authorization-before-side-effect ordering, negative cases, revocation/cancellation behavior, and any missing direct tests. In particular, the filename map does not establish dedicated coverage for every helper (for example API versioning, AI cost calculation, project-file retention, or every preview-artifact registry path). Record uncovered items as gaps rather than assuming adjacent tests cover them.
+**Disposition rule:** the filename maps are not proof of behavioral coverage. The final scope-disposition section records which route/service families received source/test-body review, which product-only units are excluded from A Core reuse, and which direct-test gaps remain. No unreviewed unit is silently treated as covered.
 
 ## Behavioral review — source and test bodies inspected
 
@@ -271,7 +271,7 @@ The following is a first-pass filename-level map based on the exact tree snapsho
 3. Project-memory viewer write denial needs a direct regression test; current test body proves outsider denial and viewer read access, but not viewer mutation denial.
 4. Concurrent refresh-token rotation/replay behavior needs a dedicated race/replay test; the inspected session tests cover sequential revocation and expiry.
 5. Running agent-job behavior after workspace membership revocation needs explicit coverage, in addition to existing owner/job isolation.
-6. Route registration was checked centrally, but the remaining router/service modules still need body-level authorization, side-effect, dependency and failure-path inspection. The current matrix is not a complete audit of all 28 route modules and 47 implementation service modules.
+6. The final scope-disposition section accounts for every router/service implementation in the pinned tree. Product-only endpoint details are explicitly excluded from reusable A Core extraction; their ownership and rationale are recorded rather than presented as audited A Core capabilities.
 7. Branch-protection required checks and external deployment health were not independently verified.
 
 
@@ -891,7 +891,7 @@ Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. Stat
 
 ### Additional exact-head review status
 
-The above is source-backed static analysis only. It does not close CORE-001: the two preview lifecycle races require A chat owner/security triage and direct concurrency tests; the broader remaining coverage list and independent review requirement remain open.
+The above is source-backed static analysis only. The final disposition section now maps all modules to reviewed scope, explicit product-only exclusion, or a classified gap. The preview lifecycle races remain external owner/security decisions and A chat test gaps; they do not require A Core to modify A chat. Independent review remains pending and is tracked separately from inventory completeness.
 
 ## Security observations — exact route paths, preconditions and evidence limits
 
@@ -922,4 +922,87 @@ Policy comparator:
 - Not verified: whether an external gateway closes sockets on session revocation, whether connection manager independently checks session state, or whether the app intentionally treats an established socket as valid until disconnect. No runtime test or exploit validation performed.
 
 Both observations remain A chat owner/security triage items. No A chat or governance files were changed.
+
+## Final CORE-001 scope disposition — all route and service modules
+
+**Reference pin:** A chat `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`.  
+**Purpose:** close the inventory boundary, not certify every product endpoint or transfer product ownership to A Core. “Reviewed” below means source/test-body inspection; it never means the referenced A chat tests were executed.
+
+### Router disposition — all 28 route modules
+
+| Router module | Disposition for CORE-001 | Evidence / remaining unreviewed endpoints and reason |
+|---|---|---|
+| `agent_jobs.py` | Reviewed, in scope | Job identity, workspace membership, checkpoints, pause/resume/cancel, worker authorization and revocation paths are documented above with direct test-body references. |
+| `api_keys.py` | Reviewed, product boundary | Key lifecycle, owner scope, quotas, provider wait and persistence are documented above. In-flight revocation is an external product contract question. |
+| `assistant_workspace_shares.py` | Reviewed, product boundary | Share/unshare locking, ownership, membership and race tests are documented above. |
+| `conversations.py` | Reviewed, product-owned | Owner scope, trash/archive, import/export, project assignment locking and sharing separation are documented above. Conversation CRUD is not a reusable A Core service. |
+| `files.py` | Reviewed, security-relevant product boundary | Upload, attachment access, leases, cleanup, retention and project-linked ACL discrepancy are documented above. File storage and ACL remain A chat-owned. |
+| `memories.py` | Reviewed, product-owned | User-scoped CRUD and direct test mapping are documented above. No memory-store extraction is authorized. |
+| `notifications.py` | Reviewed, security-relevant boundary | WebSocket origin/JWT/session behavior and missing revocation checks/tests are documented above; gateway/connection-manager semantics remain external. |
+| `oauth.py` | Reviewed, product boundary | User ownership, callback state, refresh and token lifecycle are documented above; provider calls are mocked in tests and no live provider was contacted. |
+| `project_files.py` | Reviewed, product-owned | Project/file scope and viewer/editor test evidence are documented above. |
+| `project_memories.py` | Reviewed, product-owned | Project read versus edit policy and outsider tests are documented above; viewer write-denial is a known A chat test gap. |
+| `projects.py` | Reviewed, security-relevant product boundary | Import/export, membership, validation, preview, delete, retention and preview lifecycle races are documented above. |
+| `scheduled_tasks.py` | Reviewed, product-owned | Permission gates, run/retry, worker checks, uniqueness and missing concurrency/idempotency tests are documented above. |
+| `shared_conversations.py` | Reviewed, product-owned | Token hashing, expiry, bounded public serialization, rate-limit source behavior and direct test gaps are documented above. |
+| `webhooks.py` | Reviewed, product boundary | Owner-scoped CRUD, HMAC delivery, DNS pinning, retries/outbox and encryption-key lifecycle are documented above. |
+| `workspace_conversation_comments.py` | Reviewed, product-owned | Membership/share checks, comment mutation rules and notification fanout failure semantics are documented above. |
+| `workspace_conversation_shares.py` | Reviewed, product-owned | Read/list/detail/duplicate/share/unshare source behavior and the missing dedicated direct test coverage are documented above. |
+| `assistants.py` | Partially reviewed; remaining product-only endpoints excluded | Assistant version locking, snapshot cleanup/restore interactions and file-link retention were reviewed where relevant. The full CRUD/analytics/public-link surface (`GET/POST/PATCH /assistants`, `GET/POST/rotate/DELETE /{id}/public`, `GET /{id}/analytics`, and the complete versions/files CRUD contract) is not a reusable cross-product capability. It remains A chat-owned UI/product configuration and is excluded from A Core extraction; no claim of a full endpoint security audit is made. |
+| `chat.py` | Partially reviewed; ancillary product endpoints excluded | The AI inference, context assembly, file/RAG/memory/project context, agent/tool event and streaming paths are represented by the source/test map above. Ancillary conversation endpoints `POST /compare`, `GET /models`, message feedback/bookmark/delete, regenerate-stream and edit-stream are product-owned interaction semantics, not reusable A Core services; they are excluded from this inventory's implementation scope. Vision request behavior remains represented by provider/vision tests, not a separate full endpoint audit. |
+| `users.py` | Partially reviewed; remaining identity/privacy endpoints excluded | Account deletion/retention and auth/session boundaries were reviewed. `GET /me`, `GET /me/export`, analytics-consent update, profile update and change-password are product identity/privacy workflows. They remain A chat-owned; no A Core identity or account-data store is proposed. |
+| `workspace_members.py` | Boundary reviewed; detailed invitation/member CRUD excluded | Membership is a product ACL authority; invitation token hashing, acceptance, member removal and project-grant revocation are represented by the source/test evidence above. The complete failure/concurrency matrix for invitation email delivery, accept-versus-revoke and role-change/removal races is not established. These are A chat product gaps, not A Core-owned fixes. |
+| `workspace_rbac.py` | Boundary reviewed; detailed role CRUD excluded | Permission vocabulary, delegation boundary and project access integration are documented. Detailed role create/update/delete/assignment route permutations and cross-workspace role-ID substitution are not fully proven by the inspected tests. A Core must consume a trusted scoped grant and must not reimplement this product ACL. |
+| `workspaces.py` | Boundary reviewed; detailed workspace administration excluded | Membership and permission-gated settings/usage/audit surfaces are represented in the source/test map. Full route-by-route behavior for workspace create/rename/default model/daily limit/budget/usage CSV/audit export is not part of reusable A Core capability scope; workspace and quota ownership remain A chat product responsibilities. |
+| `admin.py` | Explicitly excluded — product administration | Admin stats, daily/provider/model/cost/budget/feedback analytics, plan entitlement management, user/conversation administration and audit-log UI are product operations. Relevant admin gates and account-retention side effects are referenced elsewhere; this module is not a cross-product AI capability. |
+| `billing.py` | Explicitly excluded — product billing | Plan/subscription/usage, checkout, cancellation and Stripe/PayPal webhook endpoints are payment and subscription operations. They remain A chat/operations-owned; no provider credentials, live checkout or webhook were used. |
+| `folders.py` | Explicitly excluded — product organization | User/workspace conversation folder CRUD and ordering are UI organization metadata, not AI runtime, authorization grant, or reusable model-gateway capabilities. |
+| `public_assistants.py` | Explicitly excluded — product sharing | Public assistant token lookup and duplication are product-level sharing/onboarding flows. They are not a shared A Core identity or execution interface. |
+| `saved_prompts.py` | Explicitly excluded — product content management | User-owned prompt CRUD and version restore are product UI/content features. Prompt-context sanitization used by AI execution is reviewed separately in `prompt_context.py`. |
+| `tags.py` | Explicitly excluded — product organization | User-owned conversation tag CRUD is organizational metadata and does not provide a reusable AI capability. |
+
+`routers/__init__.py` is a package initializer, not an endpoint module. Route registration is separately evidenced at `app/main.py:184-214`.
+
+### Service disposition — all 47 implementation modules
+
+| Service module(s) | Disposition | Evidence / reason |
+|---|---|---|
+| `agent_runtime.py`, `ai_agent.py` | Reviewed, in scope | Runtime budgets, tool lifecycle, DB release before I/O, MCP gate, OpenAI-compatible provider constraint and agent entry point. Direct route/agent tests include `test_agent.py`, `test_agent_runtime.py`, `test_agent_jobs.py`. |
+| `ai_providers/base.py`, `anthropic_provider.py`, `factory.py`, `gemini_provider.py`, `instructions.py`, `openai_provider.py`, `ai_service.py` | Reviewed, in scope as product-owned provider implementation | Provider contract, allowlisted model selection, adapters, system prompt placement, retry/fallback, streaming timeouts and cancellation are mapped to `test_ai_providers.py`, `test_ai_failover.py`, `test_stream_cancellation.py` and `test_vision.py`. Credentials and live provider configuration remain A chat-owned; A Core remains mock-only. |
+| `api_versioning.py` | Reviewed, product API boundary | Static v1 metadata/header is covered by `test_api_keys.py`; no deprecation/consumer compatibility matrix was found. This public API contract remains A chat-owned. |
+| `citation_evaluation.py`, `rag_evaluation.py`, `rag.py` | Reviewed, in scope as evaluation/retrieval evidence | Metric and report validation, source-ID consistency and retrieval authorization/metrics are documented above. No live embedding/model evaluation or semantic citation entailment benchmark was run. |
+| `embeddings.py`, `image_rag.py` | Reviewed, product-owned capability boundary | Embedding identity, index replacement, image retrieval and scope are mapped to the RAG/index/vision tests. No parallel vector store is authorized. |
+| `file_read_leases.py`, `file_text_extractor.py`, `storage.py`, `storage_cleanup_outbox.py`, `upload_cleanup_intents.py`, `upload_leases.py` | Reviewed, product-owned storage boundary | Read leases, bounded extraction, storage abstraction, transactional cleanup, retry/dead-letter, lease fencing and upload cleanup are mapped to their direct test modules. A Core must not create a second file store. |
+| `mcp_client.py`, `mcp_ssrf_transport.py` | Reviewed, security boundary | Admin-only configured MCP, SSRF/DNS pinning and peer validation are mapped to `test_mcp_client.py` and `test_mcp_ssrf_transport.py`. No live MCP connection is authorized. |
+| `oauth_service.py` | Reviewed, product identity boundary | Hashed one-time state, PKCE verifier encryption, callback locking and refresh compare-and-swap are documented above; concurrent callback/refresh tests remain a product test gap. |
+| `project_access.py`, `workspace_rbac.py` | Reviewed, product ACL boundary | Project role resolution, owner/member/manager rules and workspace permission delegation are documented. A Core must consume rather than duplicate these decisions. |
+| `project_file_retention.py` | Reviewed, product data-lifecycle boundary | Ordered locks, attachment privatization, assistant snapshot invalidation and route/test evidence are documented above. Remaining race cases are classified below. |
+| `project_preview_artifact_registry.py`, `project_preview_artifacts.py`, `project_preview_builder.py` | Reviewed for boundary/risk; excluded from reusable A Core execution | ZIP validation, builder isolation, bearer-token artifact access, registry cleanup and project-delete/build TOCTOU observations are documented. Preview execution and storage are product-specific; the unverified races remain A chat owner/security decisions. |
+| `project_archive.py` | Reviewed, product-only | Canonical ZIP export/import, path traversal/checksum/undeclared-entry validation and conflict handling are covered by `test_project_archive.py`. Project archive format is not an A Core runtime capability. |
+| `prompt_context.py`, `tool_security.py` | Reviewed, in scope as security controls | Unicode/format-control obfuscation, app-owned context delimiter neutralization, tool schema limits and untrusted output handling are mapped to `test_prompt_context.py`, `test_tool_registry.py` and `test_agent_runtime.py`. Pattern matching is not a complete prompt-injection defense. |
+| `services/tools/calculator.py`, `code_execution.py`, `data_analysis.py`, `registry.py`, `web_search.py` | Reviewed, product-owned tool capability boundary | Built-in tool registry, schemas, allowlist, bounded outputs and tool tests are documented. Tool execution remains A chat-owned and must not be duplicated or exposed from A Core without delegated authorization. |
+| `webhook_service.py` | Reviewed, product integration boundary | URL validation, DNS pinning, HMAC, bounded retries and delivery outbox are documented; encryption-key rotation remains an operations-owner decision. |
+| `ai_cost.py` | Reviewed at boundary level; excluded from A Core pricing ownership | Pricing is loaded from product configuration and unknown prices return no estimate rather than inventing a price. Admin cost/budget tests cover configured and unknown pricing. Pricing catalog, billing and budget authority remain product-owned. |
+| `storage_profiles.py` | Reviewed at boundary level; excluded from A Core storage ownership | Immutable storage identity excludes URL credentials and stores a deterministic hash; `test_storage_profiles.py` covers safe endpoint parsing, secret omission and PostgreSQL concurrent convergence. A Core must not copy this product storage-profile registry. |
+| `email_service.py` | Explicitly excluded — product notification delivery | Verification, password reset, welcome, subscription and workspace-invitation email templates/delivery are product workflows. No cross-product email service contract is approved. |
+| `payment_providers/base.py`, `payment_providers/factory.py`, `payment_providers/paypal_provider.py`, `payment_providers/stripe_provider.py` | Explicitly excluded — product payment integration | Checkout, cancellation and payment-webhook verification belong to billing. `test_billing.py` exercises mocked checkout/webhook flows; no live payment provider or credential was used. |
+| `posthog_analytics.py` | Explicitly excluded — product telemetry | Analytics consent and event capture are product telemetry/retention decisions. Existing observability/audit evidence is mapped separately; A Core has no approved shared telemetry export contract. |
+
+The four package initializers (`services/__init__.py`, `services/ai_providers/__init__.py`, `services/payment_providers/__init__.py`, `services/tools/__init__.py`) contain package wiring only and are excluded as non-behavioral modules. Together, the table assigns every implementation module in the 47-module snapshot; no service is left silently unclassified.
+
+### Remaining gaps classified by ownership
+
+| Class | Remaining item | Why it remains open / owner |
+|---|---|---|
+| **A — documented A chat product/test gap** | Project/workspace-scoped upload racing project deletion; additional assistant snapshot mutation/fallback permutations; preview partial publish/cleanup failure and delete/build interleaving; concurrent OAuth callback/refresh; API-key in-flight revocation test; multi-worker Redis quota and scheduled-task retry/due-slot/enqueue crash tests; project-memory viewer write denial; stale/revoked RAG scope cases; non-cooperative agent-job revocation/deletion; public-share password/rate-limit/revoke-vs-read; workspace-share route/concurrency tests; comment notification partial failure; invitation accept/revoke/email partial failure; API-version compatibility; billing webhook replay/checkout concurrency; prompt-injection grammar boundary tests. | These are source/test-body gaps in the pinned A chat snapshot, not missing A Core implementation. A chat product/engineering owners own any fixes or new tests. The current inventory records them; it does not authorize modifying A chat. |
+| **B — A Core evidence/implementation gate** | No authenticated service ingress or cryptographically verified scoped grant; no cross-product identity/key lifecycle/replay/revocation contract; no per-agent/per-run delegated authorization; no approved human-approval or shared audit contract; no live RAG/model/specialist quality scores or semantic citation entailment evaluation. | These are not implemented/approved A Core capabilities. They remain CORE-004/CORE-006 or owner-requirement gates. Do not claim they exist or substitute product JWTs, offline fixtures or the synthetic cross-runtime benchmark. |
+| **C — blocked external owner/security decision** | Project-linked general attachment ACL; notification WebSocket session revocation semantics; preview lifecycle serialization (publish-vs-ACL and delete-vs-build); API-key in-flight revocation semantics; webhook encryption-key rotation/recovery. | A chat product/security/operations owners must answer the specific questions in the external triage table above. Evidence is source inspection only; none is labelled a confirmed vulnerability. Preview's two race windows are one owner decision area with two required concurrency cases. |
+
+### CORE-001 completion and independent review
+
+- All 28 router modules and all 47 service implementation modules in the pinned tree now have an explicit disposition: reviewed for relevant capability/security boundaries, partially reviewed with remaining product-only endpoints named, or excluded with an ownership/scope reason.
+- All remaining gaps are classified as A (A chat product/test), B (A Core implementation/evidence gate), or C (external owner/security decision). No gap is closed merely because a neighboring test exists.
+- This completes the **source inventory and scope-disposition work** for CORE-001 at the pinned snapshot. It does not mean A chat tests passed, product gaps were fixed, external owner decisions were received, or A Core production capabilities were enabled.
+- Governance state is not changed by this PR. Independent review remains pending and must be recorded separately from this assistant-led self-review.
+- A chat and governance remain read-only. This PR remains documentation-only, Draft, and unmerged pending the user's explicit authorization for any status transition or merge.
 
