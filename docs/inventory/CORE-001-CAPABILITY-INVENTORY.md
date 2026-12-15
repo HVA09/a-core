@@ -49,6 +49,26 @@ This document records capabilities already implemented in the product-owned A ch
 - Provider credentials, live provider integrations, production deployment, database/vector-store ownership, and final runtime selection remain deferred.
 - The existing cross-runtime benchmark is explicitly non-decision-grade; it must not be used to choose TypeScript or Python.
 
+| Deployment/runtime configuration | `render.yaml`, `ai-backend/Dockerfile`. The checked-in Render blueprint describes a free web backend, free static frontend, free non-persistent Redis/Key Value, external Supabase PostgreSQL and S3-compatible object storage supplied through secrets; backend image is a pinned Python 3.12 base and runs as a non-root app user. | A chat | This is repository configuration evidence, not independent proof of current live deployment or health. Render/Supabase/S3 choices are not A Core architecture decisions and must not be copied or provisioned under this task. No deployment or paid resource was created. |
+| Agent jobs and scheduled execution | `ai-backend/app/routers/agent_jobs.py`, `ai-backend/app/routers/scheduled_tasks.py`, `ai-backend/app/tasks.py`; test references in the A chat test suite include `test_agent_jobs.py`, `test_scheduled_tasks.py`, `test_scheduled_task_runs.py`, and `test_scheduled_task_retry.py`. | A chat | Job state, checkpoints, pause/resume/cancel, scheduler, task ownership, and worker-side authorization are product responsibilities. Do not create a second scheduler/job store in A Core without an explicit shared contract and owner approval. |
+| Developer API and external product interfaces | Governance inventory points to A chat API keys, API versioning, webhooks, OAuth/connectors, and Python/JavaScript SDKs; current source search identifies `ai-backend/app/routers/api_keys.py`, `ai-backend/app/routers/oauth.py`, and `ai-backend/app/routers/webhooks.py`. | A chat | Preserve product-owned public API contracts and versioning. A Core may define an internal model contract but must not replace product APIs or assume external API compatibility without consumer/provider contract tests. |
+
+## Reconciliation with the active governance register
+
+The following status is read-only reconciliation against `HVA09-unified-ecosystem-governance/docs/TASK_REGISTER.md` and its active three-workstream scope. The governance repository was not modified.
+
+| Task | Recorded governance state | Consequence for this inventory |
+|---|---|---|
+| CORE-001 | In Progress; active inventory is limited to AI Chat App and existing A Core components. Closure requires coverage of each relevant route/service, tests, and evaluations. | This document is an incremental source-backed supplement, not a completion claim. Continue the route/service audit and test/evaluation mapping before marking Done. |
+| CORE-002 | Proposed; depends on CORE-001 and privacy/cost/hardware requirements. | No runtime or open-weight model selection now. |
+| CORE-003 | Blocked pending an explicit owner decision defining specialist-agent use cases and acceptance criteria. The specialized-agent requirements document is historical/non-operative. | Do not infer specialist roles, add agents, or derive requirements/tests from the historical design document. |
+| CORE-004 | In Progress; the governance tool matrix maps nine existing built-in tools, but execution enforcement for `agent_profile`, `permission_level`, `resource_scope`, and `approval_policy` is missing. | Treat the matrix as policy design, not implemented enforcement. No T2/T3 actions or MCP expansion. |
+| CORE-005 | In Progress; existing product RAG and personal/project memory are documented. | Reuse product-owned RAG/memory boundaries; no parallel vector store or memory database. File retention policy remains a separate product-owner gate. |
+| CORE-006 | In Progress; requires reproducible agent/RAG/citation evaluation and fresh evidence. | The A Core cross-runtime synthetic benchmark is not a substitute for specialist-agent/RAG/citation evaluation and remains non-decision-grade. |
+| CORE-007 | In Progress; Gateway design exists, but no production service/endpoint or selected model is approved. | Keep current A Core gateway foundations mock-only and contract-focused; do not expose a live provider service. |
+
+**Scope guard:** the active ecosystem contains only AI Chat App, A Core, and governance/coordination. Lumen and ERP references in older inventories are historical/cancelled and must not be included in capability reuse, dependency planning, or future work.
+
 ## Validation record
 
 - Source paths and test paths were checked against A chat main at the exact reference commit above.
