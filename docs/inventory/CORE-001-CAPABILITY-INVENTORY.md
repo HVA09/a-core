@@ -75,3 +75,103 @@ The following status is read-only reconciliation against `HVA09-unified-ecosyste
 - This is a documentation-only A Core change. No A chat test suite was run; test names above are evidence of existing test coverage locations, not claims that those tests passed in this session.
 - No A chat or governance repository files, workflows, settings, credentials, or branches were modified.
 - Before this inventory is treated as complete, extend it to cover the remaining CORE-001 domains (provider/model catalog, auth/session boundaries, project/workspace ACL and sharing, storage lifecycle, observability/audit, and deployment/runtime assumptions) and record their source/test evidence.
+
+## Route/service tree index — exact A chat main snapshot
+
+The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 687 blobs, including **29 router modules, 51 service modules, and 104 backend test modules**. The index below records source-module presence; it does not assert that every route/service has been behaviorally accepted. CORE-001 remains open until the modules are mapped to owners, authorization boundaries, relevant tests/evaluations, and current status.
+
+### Router modules (29)
+
+- `ai-backend/app/routers/admin.py`
+- `ai-backend/app/routers/agent_jobs.py`
+- `ai-backend/app/routers/api_keys.py`
+- `ai-backend/app/routers/assistant_workspace_shares.py`
+- `ai-backend/app/routers/assistants.py`
+- `ai-backend/app/routers/billing.py`
+- `ai-backend/app/routers/chat.py`
+- `ai-backend/app/routers/conversations.py`
+- `ai-backend/app/routers/files.py`
+- `ai-backend/app/routers/folders.py`
+- `ai-backend/app/routers/memories.py`
+- `ai-backend/app/routers/notifications.py`
+- `ai-backend/app/routers/oauth.py`
+- `ai-backend/app/routers/project_files.py`
+- `ai-backend/app/routers/project_memories.py`
+- `ai-backend/app/routers/projects.py`
+- `ai-backend/app/routers/public_assistants.py`
+- `ai-backend/app/routers/saved_prompts.py`
+- `ai-backend/app/routers/scheduled_tasks.py`
+- `ai-backend/app/routers/shared_conversations.py`
+- `ai-backend/app/routers/tags.py`
+- `ai-backend/app/routers/users.py`
+- `ai-backend/app/routers/webhooks.py`
+- `ai-backend/app/routers/workspace_conversation_comments.py`
+- `ai-backend/app/routers/workspace_conversation_shares.py`
+- `ai-backend/app/routers/workspace_members.py`
+- `ai-backend/app/routers/workspace_rbac.py`
+- `ai-backend/app/routers/workspaces.py`
+
+### Service modules (51)
+
+- `ai-backend/app/services/agent_runtime.py`
+- `ai-backend/app/services/ai_agent.py`
+- `ai-backend/app/services/ai_cost.py`
+- `ai-backend/app/services/ai_providers/anthropic_provider.py`
+- `ai-backend/app/services/ai_providers/base.py`
+- `ai-backend/app/services/ai_providers/factory.py`
+- `ai-backend/app/services/ai_providers/gemini_provider.py`
+- `ai-backend/app/services/ai_providers/instructions.py`
+- `ai-backend/app/services/ai_providers/openai_provider.py`
+- `ai-backend/app/services/ai_service.py`
+- `ai-backend/app/services/api_versioning.py`
+- `ai-backend/app/services/citation_evaluation.py`
+- `ai-backend/app/services/email_service.py`
+- `ai-backend/app/services/embeddings.py`
+- `ai-backend/app/services/file_read_leases.py`
+- `ai-backend/app/services/file_text_extractor.py`
+- `ai-backend/app/services/image_rag.py`
+- `ai-backend/app/services/mcp_client.py`
+- `ai-backend/app/services/mcp_ssrf_transport.py`
+- `ai-backend/app/services/oauth_service.py`
+- `ai-backend/app/services/payment_providers/base.py`
+- `ai-backend/app/services/payment_providers/factory.py`
+- `ai-backend/app/services/payment_providers/paypal_provider.py`
+- `ai-backend/app/services/payment_providers/stripe_provider.py`
+- `ai-backend/app/services/posthog_analytics.py`
+- `ai-backend/app/services/project_access.py`
+- `ai-backend/app/services/project_archive.py`
+- `ai-backend/app/services/project_file_retention.py`
+- `ai-backend/app/services/project_preview_artifact_registry.py`
+- `ai-backend/app/services/project_preview_artifacts.py`
+- `ai-backend/app/services/project_preview_builder.py`
+- `ai-backend/app/services/prompt_context.py`
+- `ai-backend/app/services/rag.py`
+- `ai-backend/app/services/rag_evaluation.py`
+- `ai-backend/app/services/storage.py`
+- `ai-backend/app/services/storage_cleanup_outbox.py`
+- `ai-backend/app/services/storage_profiles.py`
+- `ai-backend/app/services/tool_security.py`
+- `ai-backend/app/services/tools/calculator.py`
+- `ai-backend/app/services/tools/code_execution.py`
+- `ai-backend/app/services/tools/data_analysis.py`
+- `ai-backend/app/services/tools/registry.py`
+- `ai-backend/app/services/tools/web_search.py`
+- `ai-backend/app/services/upload_cleanup_intents.py`
+- `ai-backend/app/services/upload_leases.py`
+- `ai-backend/app/services/webhook_service.py`
+- `ai-backend/app/services/workspace_rbac.py`
+
+### Test/evaluation modules to map
+
+The 104 backend test modules are present under `ai-backend/tests/`. The AI Core-relevant groups already identified in this review include:
+
+- Agent/runtime/jobs: `test_agent.py`, `test_agent_runtime.py`, `test_agent_jobs.py`.
+- Provider/model/streaming: `test_ai_providers.py`, `test_ai_failover.py`, `test_provider_analytics.py`, `test_stream_cancellation.py`, `test_vision.py`.
+- Tools/security: `test_tool_registry.py`, `test_tools.py`, `test_code_execution.py`, `test_python_tool.py`, `test_data_analysis.py`, `test_web_search.py`.
+- MCP: `test_mcp_client.py`, `test_mcp_ssrf_transport.py`.
+- RAG/citations/embeddings: `test_rag.py`, `test_rag_index_fingerprints.py`, `test_image_rag.py`, `test_embedding_configuration.py`, `test_citation_evaluation.py`, `test_rag_eval_dataset.py`, `test_compare_rag_reports.py`.
+- Memory/files/storage: `test_memories.py`, `test_project_memories.py`, `test_project_memories_access.py`, `test_files.py`, `test_file_text_extractor.py`, `test_file_reindex.py`, `test_file_read_leases.py`, `test_storage.py`, `test_storage_cleanup_outbox.py`, `test_storage_profiles.py`, `test_storage_s3.py`, `test_upload_cleanup_intents.py`, `test_upload_leases.py`.
+- Identity/workspace/project ACL: `test_auth.py`, `test_auth_sessions.py`, `test_auth_cookie_security.py`, `test_workspace_rbac_permissions.py`, `test_workspace_members.py`, `test_workspaces.py`, `test_projects.py`, `test_project_files.py`, `test_assistant_workspace_shares.py`, `test_assistant_workspace_shares_access.py`.
+- Audit/observability: `test_audit.py`, `test_workspace_audit.py`, `test_observability.py`, `test_posthog_analytics.py`, `test_latency_analytics.py`.
+
+This is a prioritized test map, not a claim that the remaining test modules are irrelevant. The next CORE-001 pass must map the remaining router/service modules and any relevant unlisted tests/evaluation scripts before closure. None of these A chat tests were executed in this review.
