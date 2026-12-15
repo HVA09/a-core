@@ -318,3 +318,16 @@ The active governance sources were re-read on 2026-12-15. The governance reposit
 
 **Updated traceability distinction:** project-file viewer denial is covered by `test_project_collaboration.py`; this does not prove project-memory viewer write denial, which remains an explicit gap. Likewise, scheduled-task permission revocation tests do not automatically prove agent-job revocation behavior.
 
+
+### Additional RAG, sharing and project-lifecycle test-body evidence
+
+- `test_rag.py` explicitly covers workspace knowledge retrieval without a conversation link, denial of cross-workspace knowledge, project-level isolation, and project knowledge not being visible to an unscoped workspace chat. This is stronger than a filename-only reference; it still does not cover every stale/revoked assistant/project scope permutation in the service-level guard.
+- `test_rag_index_fingerprints.py` covers successful reindex with updated text/embedding identity, failed reindex preserving previous chunks/metadata, and empty-source cleanup of stale chunks.
+- `test_workspace_members.py` covers invitation ownership, duplicate pending invitation rejection, custom RBAC member operations, and removal/reinvite not restoring previously revoked project grants. This is direct evidence for project-grant revocation, not for an already-running agent job.
+- `test_assistant_workspace_shares_access.py` covers external-user denial for listing/creating/removing assistant workspace shares and owner removal of a share.
+- `test_project_archive.py` covers canonical project export/import round-trip, path traversal, checksum mismatch, undeclared archive files and conflict handling.
+- `test_project_preview_artifacts.py` covers project/artifact-scoped preview tokens, ZIP path traversal, regular-file-only publication, CSP restrictions and preview response headers.
+- `test_project_collaboration.py` explicitly covers viewer read but no edit, and editor write; this is project-file behavior, not a blanket guarantee for all project resources.
+
+These are inspected test assertions, not executed tests. No test run or deployment was initiated against A chat.
+
