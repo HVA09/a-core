@@ -716,3 +716,34 @@ Reference snapshot remains A chat commit "68bd6b9e380bb1d963650da29583b00c8ee0e2
   - Manual/retry runs have nullable scheduled_for, so the due-slot uniqueness constraint does not provide idempotency for those API paths.
   - Queue dispatch is not transactionally coupled to run/job creation; the code records failure when enqueue throws, but a process crash after commit and before enqueue is not directly covered by an outbox/recovery test.
 
+
+## Security observations — exact route paths, preconditions and evidence limits
+
+These are source-review observations against A chat snapshot "68bd6b9e380bb1d963650da29583b00c8ee0e2e6". They are not confirmed vulnerabilities: no A chat tests were run, no exploit was executed, and A chat remains read-only.
+
+### Project-linked general file attachments — project ACL appears bypassable on several general file routes
+
+Policy comparator:
+- "app/services/project_access.py:35-82": project access is owner OR workspace member with "projects.manage" OR explicit ProjectMember role; editing requires owner, editor or manager. A basic workspace member without a ProjectMember row and without "projects.manage" has no project role.
+- "app/routers/files.py:179-206": _get_accessible_project only loads the project and verifies workspace membership; it does not call can_read_project or can_edit_project.
+- "app/routers/files.py:208-229": _get_accessible_file checks uploader ownership for personal files and workspace membership for every workspace-scoped file; it does not branch on file.project_id.
+- "app/routers/files.py:311-341": POST /files/upload accepts project_id through _get_accessible_project; after initial check it validates workspace membership. A workspace member without project membership can reach project-scoped upload path.
+- "app/routers/files.py:691-719": GET /files?project_id=... uses _get_accessible_project and returns project attachment rows without project-level read check.
+- "app/routers/files.py:861-889": GET /files/{file_id} download uses _get_accessible_file, so workspace membership is the visible shared-file gate.
+- "app/routers/files.py:786-860": attach/detach use _get_accessible_file, verify conversation ownership and workspace/project ID match, but do not visibly enforce project membership/role. An owner-created conversation in the same project is the relevant path.
+- "app/routers/files.py:996-1062": POST /files/{file_id}/index-image uses _get_accessible_file and quota checks but does not call _require_file_reindex_permission; by contrast POST /files/{file_id}/reindex at lines 892-995 does enforce can_edit_project for project-linked files. This inconsistency deserves owner review because image indexing invokes a provider and writes RAG index data.
+- "app/routers/files.py:280-309" and "1063-1164": deletion response permits uploader or workspace owner/admin; actual delete uses _get_accessible_file and that can_delete value, not project-level can_manage_project. The intended workspace-admin override versus project-manager policy needs product-owner clarification.
+- Direct test-body evidence in "tests/test_files.py": test_upload_file_to_project_and_list exercises project owner; test_project_file_requires_project_membership proves an outsider with no workspace membership gets 404; test_project_file_cannot_attach_to_different_project_conversation proves project-ID mismatch is rejected for the same owner. None covers a basic workspace member who lacks project membership and lacks projects.manage. "tests/test_project_files.py" covers a separate project-file CRUD model, not FileAttachment's general upload/download route.
+- Preconditions for the potential mismatch: target project belongs to a workspace; caller is a current member of that workspace; caller has no ProjectMember row and no projects.manage permission; caller knows/obtains a project ID or attachment ID. This precondition was not exercised in tests. The possible impact is project attachment listing/download or unauthorized upload/index/attach operations through general file routes.
+- Not verified: actual deployed behavior, production data exposure, whether product policy intentionally allows all workspace members to read attachments, and whether workspace-admin deletion is an intended override. Do not label this a confirmed exploit.
+
+### Notification WebSocket session revocation
+
+- "app/dependencies.py:28-72": HTTP authentication validates access token type, token version against User.token_version, nonempty JTI, and a matching unrevoked/unexpired UserSession row.
+- "app/routers/notifications.py:65-102": WebSocket validates Origin, reads HttpOnly access_token cookie, decodes an access token and user ID, then checks only that the User exists and is_active before connecting. The receive loop waits for client text and does not revalidate token version or persisted session state.
+- Potential preconditions: a client establishes a socket with a valid access JWT, then its session is revoked/token_version incremented (for example password change or logout-all) while the socket remains connected; alternatively a still-unexpired JWT whose persisted session is revoked is presented at handshake. The route does not visibly consult UserSession or token_version.
+- Direct tests in "tests/test_notifications.py": invalid token is rejected; database session closes before waiting; notification delivery is exercised. No session JTI revocation, token_version mismatch, expired/revoked session at handshake, or mid-connection revocation test was identified.
+- Not verified: whether an external gateway closes sockets on session revocation, whether connection manager independently checks session state, or whether the app intentionally treats an established socket as valid until disconnect. No runtime test or exploit validation performed.
+
+Both observations remain A chat owner/security triage items. No A chat or governance files were changed.
+
