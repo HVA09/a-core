@@ -491,3 +491,52 @@ Source pin: A chat "68bd6b9e380bb1d963650da29583b00c8ee0e2e6". Source and test b
 - Tests "test_public_assistants.py" cover enable/read without instructions, token rotation invalidating old token, disable invalidating token, authenticated clone and unauthenticated clone denial.
 - Gaps: no explicit concurrent share/unshare duplicate race test; no direct test was identified for public-token brute-force/rate limiting or clone behavior after concurrent token rotation.
 
+
+## File-access and notification WebSocket authorization findings
+
+These are source-level observations from the pinned A chat snapshot, not runtime exploit validation. A chat remains read-only; no A chat code or tests were changed or run.
+
+### Potential project-attachment ACL inconsistency — requires owner/security triage
+
+The project policy is explicitly layered on workspace membership: "app/services/project_access.py" defines "can_read_project" as project owner or effective project role (project member or workspace actor with projects.manage), and "can_edit_project" as owner/editor/manager.
+
+However, the general attachment routes use a weaker helper:
+- "app/routers/files.py:179-188" resolves a project then checks only workspace membership; it does not call "can_read_project" or "can_edit_project".
+- "app/routers/files.py:208-228" resolves a workspace-scoped attachment by uploader ownership when personal, otherwise checks only workspace membership; it does not branch on attachment.project_id to enforce project membership.
+- "app/routers/files.py:311-400, 490-590" permits upload with project_id after workspace-membership check and, after storage I/O, rechecks workspace membership/project existence under lock but not project read/edit role.
+- "app/routers/files.py:691-785" lists project attachments using that workspace-only project helper; workspace-scoped listing can include project-linked attachments.
+- "app/routers/files.py:861-891" downloads any workspace-scoped attachment after the same workspace-only access check.
+- "app/routers/files.py:892-995" reindex is stricter: it calls "_require_file_reindex_permission" and rechecks live project editor/manager access after provider I/O.
+- "app/routers/files.py:996-1062" image indexing checks the workspace-level attachment helper but does not call the stricter project reindex permission helper or revalidate the live project ACL after vision-provider I/O.
+
+The existing "tests/test_files.py:test_project_file_requires_project_membership" creates an external user who is not a workspace member; its 404 proves workspace isolation, not denial to a workspace member lacking a project grant. "test_workspace_file_is_shared_with_members_but_personal_files_are_not" proves workspace-level files are intentionally shared with all workspace members, but it does not test project-linked files. "test_project_upload_revalidates_project_after_storage_io" covers project deletion during storage I/O, not project-member/role revocation. "test_project_file_cannot_attach_to_different_project_conversation" covers project mismatch, not the project ACL itself.
+
+**Risk statement:** if project-linked attachments are intended to inherit the project's role-based access policy (as project files and project memories do), the general file upload/list/download/attach/image-index paths appear to permit a workspace member without a project grant to interact with those attachments. This is an authorization-contract inconsistency and a potential cross-project data exposure/write path; severity and intended semantics require the A chat owner/security reviewer to confirm. Do not treat it as a proven exploit without an authorized endpoint-level regression test.
+
+**Required direct regression cases for the owning A chat team:**
+1. Workspace member with no ProjectMember grant cannot upload to, list, download, attach, or image-index a private project attachment.
+2. Project viewer can read only if policy allows, but cannot upload/reindex/image-index/delete if these are editor-only actions.
+3. Project grant revocation during upload/vision/reindex provider I/O is rechecked before any link/index mutation.
+4. A workspace member with projects.manage retains the intended manager access; an unrelated project in the same workspace remains isolated.
+5. Test the same cases through both project_id and workspace_id list filters and through conversation attachment.
+
+This finding is kept in the inventory only; no A chat modification was made.
+
+### Notification WebSocket session-revocation consistency
+
+"app/routers/notifications.py:65-100" checks the Origin against CORS allowlist, reads the HttpOnly access cookie (not URL token), decodes an access token and verifies active user, closes its short-lived DB session before entering the receive loop, then registers the socket. The ordinary HTTP dependency in "app/dependencies.py:28-71" additionally verifies token version and persisted UserSession JTI, including revocation/expiry. The WebSocket path does not visibly perform those same persisted-session/token-version checks and does not reauthenticate an already-open socket.
+
+- Direct tests in "tests/test_notifications.py": invalid/missing token closes; DB session closes before the socket waits; realtime notification delivery is exercised.
+- Direct tests not identified: disallowed Origin, expired/revoked persisted session, token-version change, or disconnect/rejection after the user is deactivated/revoked while a socket is already open.
+
+**Risk statement:** HTTP and WebSocket authentication do not visibly share the same revocation contract. A revoked session's still-unexpired access JWT may be accepted by the WebSocket path until token expiry, and an established socket is not revalidated during its lifetime. Confirm expected behavior and add targeted tests in A chat; no code change was made here.
+
+### Other file and resource route coverage
+
+- "app/routers/project_files.py:25-225" checks project read access for list/detail and project edit access for create/update/delete; test bodies in "tests/test_project_files.py" cover CRUD, path traversal, duplicate path, cross-workspace denial and tool-level bounded diff/stale-content rejection.
+- "app/routers/project_memories.py:21-152" checks project read for list and edit for create/update/delete; "tests/test_project_memories.py" covers CRUD/project scoping and chat-context isolation; "tests/test_project_memories_access.py" covers external outsider denial and viewer read. It does not directly assert viewer write denial.
+- "app/routers/folders.py:17-262" distinguishes personal folders from workspace folders; workspace membership allows read/use, but only folder owner or workspace owner/admin may mutate shared folders. "tests/test_folders.py" covers CRUD, sort order, invalid color, duplicate names, owner isolation, workspace isolation and member read/manager-write denial.
+- "app/routers/tags.py:15-107" and "app/routers/memories.py:14-81" use current-user owner filters for all CRUD. "tests/test_tags.py" and "tests/test_memories.py" cover CRUD and other-user denial; tags also cover conversation assignment/filtering.
+- "app/routers/saved_prompts.py:16-171" uses owner-scoped CRUD and stores immutable versions on create/update/restore; "tests/test_saved_prompts.py" covers CRUD, case-insensitive duplicate name, user privacy, version listing and restore.
+- "app/routers/notifications.py:19-63" scopes list/read/read-all by current user; "tests/test_notifications.py" covers owner denial and read state. The list limit has no explicit upper-bound validation in the inspected route; bounded pagination/limit validation remains a hardening/test gap.
+
