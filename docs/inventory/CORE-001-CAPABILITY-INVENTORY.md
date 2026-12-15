@@ -719,6 +719,36 @@ Reference snapshot remains A chat commit "68bd6b9e380bb1d963650da29583b00c8ee0e2
 
 
 
+## Developer API keys, quotas and webhook delivery audit
+
+Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. This is source/test-body inspection only; no A chat tests or live webhook destinations were contacted.
+
+### API key lifecycle and developer chat
+
+- `app/routers/api_keys.py:45-67, 82-157`: API keys use a high-entropy `ak_live_` secret, store a SHA-256 digest plus a short prefix, return the raw secret only in the creation response, and scope list/revoke/usage operations to the authenticated owner. Revocation stamps `revoked_at`; repeated revocation is idempotent.
+- `api_keys.py:158-199`: API authentication resolves the hash and rejects missing, revoked, expired keys and inactive/missing users; it updates `last_used_at` at most every five minutes.
+- `api_keys.py:241-345`: daily API-key quota obtains usage state and delegates admission to `check_daily_rate_limit`; production fails closed with 503 if the rate-limit service is unavailable, while non-production has a database-count fallback. The response returns limit/remaining/reset headers. The tests exercise configured limits and the route's handling of an atomic Redis denial, but the inspected test is a mocked helper result, not a multi-worker Redis integration test.
+- `api_keys.py:352-424`: `POST /v1/chat` authenticates the key, applies API-key, account and workspace quota checks, resolves the conversation, builds history/context, releases the DB connection before provider I/O, then persists user/assistant messages and a UsageLog associated with the API key. The key is not visibly reloaded/rechecked after provider I/O.
+- **In-flight revocation semantics:** if a key is revoked after `_get_api_key_auth` succeeds but while the provider request is in flight, this route can still persist the reply and usage record. Existing `tests/test_api_keys.py` covers rejection of a revoked key on a subsequent request, not revocation during an already-authorized request. This is a source-level behavior/contract question, not automatically a vulnerability: the owner must decide whether revocation is intended to block only new requests or also prevent completion/persistence of in-flight work.
+- Direct test-body evidence: `tests/test_api_keys.py:18-86` covers create/list/revoke, secret omission and developer chat; `88-160` covers rate-limit headers, invalid/revoked key rejection and owner isolation; `175-252` covers daily limit and expiry; `254-333` covers owner-scoped usage and mocked atomic Redis denial; `334-361` covers version metadata and header.
+- `app/services/api_versioning.py:1-14` currently exposes a static `v1` prefix/header and metadata stating stable status and major-version URL policy. `test_api_keys.py:334-361` verifies the metadata and response header; no deprecation, compatibility matrix, or consumer contract test was identified.
+
+### Developer webhooks and delivery worker
+
+- `app/routers/webhooks.py:32-176`: endpoint CRUD and delivery listing are owner-scoped. Secrets are returned at creation and on explicit rotation only; test delivery requires an active endpoint and persists queued delivery records.
+- `app/services/webhook_service.py:39-190`: webhook secrets are encrypted with Fernet using a key derived from `JWT_SECRET_KEY`; URLs are restricted to HTTP(S), production requires HTTPS, credentials/local/internal hosts are rejected, and all DNS answers must be public. At delivery time the service resolves again and pins the HTTP connection to one vetted IP, preserving Host/SNI, with redirects and environment proxy use disabled in the sender. Payloads are bounded at 64 KiB and signed using HMAC-SHA256 over timestamp plus body.
+- `webhook_service.py:192-269`: supported events are explicitly allowlisted; delivery rows are persisted before enqueue; enqueue failure leaves queued rows available to the recovery sweep. Retry policy is bounded to five attempts with scheduled backoff.
+- `webhook_service.py:270-409`: sender locks the delivery row, checks due time and endpoint state, validates/pins the destination, marks the row sending, performs a bounded HTTP request while retaining the row lock, and commits delivered/retry/failed state. The recovery sweep uses row locking/skip-locked behavior to requeue due and stale sends.
+- **Operational key-lifecycle note:** webhook secret encryption is coupled to `JWT_SECRET_KEY`. Rotating that signing secret without an explicit decrypt/re-encrypt migration or versioned encryption-key strategy would make existing webhook secrets unreadable. The inspected tests verify encrypt/decrypt round-trip but do not exercise key rotation/migration. This is an operational lifecycle requirement, not evidence of current data loss.
+- Direct test-body evidence: `tests/test_webhooks.py:33-127` covers secret visibility, owner isolation and test-delivery queueing; `128-197` covers HMAC, secret round-trip, private-address rejection and API-key event enqueue; `198-344` covers signed delivery, DNS pinning, mixed-answer rejection, IP literals and malformed DNS; `345-450` covers outbox recovery of due/stale deliveries and duplicate-task suppression while sending.
+- No live provider or webhook endpoint was contacted. No delivery credentials or external integrations were enabled.
+
+### Remaining direct coverage questions
+
+- No test was identified for API-key revocation while `/v1/chat` is awaiting provider I/O, so the intended in-flight completion/persistence contract remains open.
+- The atomic rate-limit unit test mocks `check_daily_rate_limit`; a real multi-worker Redis concurrency test is not evidenced by this review.
+- No test was identified for webhook encryption-key rotation, enqueue-process crash recovery beyond the persisted delivery sweep, or concurrent endpoint secret rotation while a delivery is sending. Keep these as explicit operational/concurrency gaps, not confirmed vulnerabilities.
+
 ## Additional route and concurrency audit — project lifecycle, previews and OAuth
 
 Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. Static source and test-body inspection only; no A chat tests were executed and no A chat changes were made.
