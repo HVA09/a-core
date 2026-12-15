@@ -59,7 +59,7 @@ The following status is read-only reconciliation against `HVA09-unified-ecosyste
 
 | Task | Recorded governance state | Consequence for this inventory |
 |---|---|---|
-| CORE-001 | In Progress; active inventory is limited to AI Chat App and existing A Core components. Closure requires coverage of each relevant route/service, tests, and evaluations. | This document is an incremental source-backed supplement, not a completion claim. Continue the route/service audit and test/evaluation mapping before marking Done. |
+| CORE-001 | In Progress in the governance register; active inventory is limited to AI Chat App and existing A Core components. Closure requires relevant route/service, test and evaluation coverage. | Source inventory and module disposition are complete for the pinned snapshot in this PR. Governance status remains In Progress until the owner reviews the evidence and records closure; independent review is tracked separately. |
 | CORE-002 | Proposed; depends on CORE-001 and privacy/cost/hardware requirements. | No runtime or open-weight model selection now. |
 | CORE-003 | Blocked pending an explicit owner decision defining specialist-agent use cases and acceptance criteria. The specialized-agent requirements document is historical/non-operative. | Do not infer specialist roles, add agents, or derive requirements/tests from the historical design document. |
 | CORE-004 | In Progress; the governance tool matrix maps nine existing built-in tools, but execution enforcement for `agent_profile`, `permission_level`, `resource_scope`, and `approval_policy` is missing. | Treat the matrix as policy design, not implemented enforcement. No T2/T3 actions or MCP expansion. |
@@ -78,7 +78,7 @@ The following status is read-only reconciliation against `HVA09-unified-ecosyste
 
 ## Route/service tree index — exact A chat main snapshot
 
-The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 687 blobs, including **29 router Python files (28 route modules plus package initializer), 51 service Python files (47 implementation modules plus four package initializers), and 104 Python files under the backend test directory (102 `test_*.py` files plus `conftest.py` and package initializer)**. The index below records source-module presence; it does not assert that every route/service has been behaviorally accepted. CORE-001 remains open until the modules are mapped to owners, authorization boundaries, relevant tests/evaluations, and current status.
+The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 687 blobs, including **29 router Python files (28 route modules plus package initializer), 51 service Python files (47 implementation modules plus four package initializers), and 104 Python files under the backend test directory (102 `test_*.py` files plus `conftest.py` and package initializer)**. The index below records module presence; the final disposition section maps every route/service module to relevant review, partial product-only scope or explicit exclusion. This does not assert that every product test passed or every route is free of defects.
 
 ### Router files (29)
 
@@ -179,7 +179,7 @@ The 104 Python files are present under `ai-backend/tests/`; 102 are `test_*.py` 
 - Identity/workspace/project ACL: `test_auth.py`, `test_auth_sessions.py`, `test_auth_cookie_security.py`, `test_workspace_rbac_permissions.py`, `test_workspace_members.py`, `test_workspaces.py`, `test_projects.py`, `test_project_files.py`, `test_assistant_workspace_shares.py`, `test_assistant_workspace_shares_access.py`.
 - Audit/observability: `test_audit.py`, `test_workspace_audit.py`, `test_observability.py`, `test_posthog_analytics.py`, `test_latency_analytics.py`.
 
-This is a prioritized test map, not a claim that the remaining test modules are irrelevant. The next CORE-001 pass must map the remaining router/service modules and any relevant unlisted tests/evaluation scripts before closure. None of these A chat tests were executed in this review.
+This is a prioritized test map, not a claim that every listed test covers every route branch. The final disposition section assigns all route/service modules and names remaining direct test gaps. None of these A chat tests were executed in this review.
 
 ### Router-to-test traceability pass
 
@@ -357,7 +357,7 @@ Shared helpers in `ai-backend/app/routers/projects.py:56-141`:
 | `POST /projects/{id}/preview-build` (`864-933`) | Requires readable project and validation; JS-only; copies project files to memory and releases DB connection before isolated builder I/O; after build it expires/reloads session and rechecks current project access before publishing bearer-token artifact; registers artifact metadata. Builder/artifact errors map to 503. | `test_project_preview_build_route.py` checks isolated-builder delegation, file payload and outsider denial before build. It does not simulate membership revocation during the long build before the post-build recheck; that race remains untested directly. |
 | List/delete preview artifacts (`934-983`) | Listing requires project read, expires stale artifacts and caps history at 20. Deletion requires project manager, scopes artifact lookup to project+artifact IDs and maps cleanup failure to 503. | `test_project_preview_artifact_management.py:test_preview_artifact_routes_are_managed_and_isolated` checks history/supersession, outsider 404, manager delete and token revocation; expiry cleanup test checks status and cleanup callback. |
 | Public preview artifact serving (`984-1032`) | Uses signed project/artifact token; requires active metadata, unexpired artifact and requested path in manifest; missing/expired artifacts return 404; HTML URL rewrite and CSP, private cache and nosniff headers applied. This is bearer-token access, not authenticated project membership. | `test_project_preview_artifacts.py` covers project/artifact-scoped token, traversal rejection, regular files only, URL rewrite, CSP and response headers; management tests cover expiry and token revocation. |
-| `DELETE /projects/{id}` (`1033-1076`) | Requires readable project and manager; attempts cleanup of preview objects and aborts 503 on cleanup errors; then locks workspace, reloads and rechecks project/manager; detaches project from conversations; privatizes attachments for original uploader and removes assistant live links/historical snapshots before deleting project and committing cascades. | `test_projects.py:test_project_crud_and_conversation_filter` checks basic delete and disappearance. No direct route test was identified asserting attachment privatization, historical assistant-version reference removal, preview-object cleanup failure/rollback, or concurrent project deletion against uploads/assistant snapshot restore. |
+| `DELETE /projects/{id}` (`1033-1076`) | Requires readable project and manager; attempts cleanup of preview objects and aborts 503 on cleanup errors; then locks workspace, reloads and rechecks project/manager; detaches project from conversations; privatizes attachments for original uploader and removes assistant live links/historical snapshots before deleting project and committing cascades. | `test_projects.py:test_project_crud_and_conversation_filter` checks basic deletion; `test_project_delete_keeps_attachments_private_and_out_of_workspace_rag` directly asserts attachment privatization, historical assistant snapshot scrubbing, restore non-relinking, member list/download denial and RAG isolation. Cleanup-failure rollback and upload/delete or preview-build/delete concurrency remain untested. |
 
 ### Conversations router: ownership, archive state and sharing/export
 
@@ -371,7 +371,7 @@ Shared helpers in `ai-backend/app/routers/projects.py:56-141`:
 - Single import (`1162-1245`) requires workspace membership; inaccessible folders/projects are ignored rather than attached; new conversations are unpinned/unarchived/non-deleted and messages are recreated. `test_import_conversation_ignores_inaccessible_folder_and_project` and `test_import_conversation_requires_workspace_membership` cover cross-user/workspace behavior.
 - Trash/restore and hard delete (`1325-1354`) require owner lookup with deleted rows explicitly allowed; trash toggles `deleted_at`, normal detail/list excludes trashed content, hard delete removes the row. `test_trash_and_restore_conversation`, `test_cannot_trash_other_users_conversation`, `test_delete_conversation` and `test_cannot_rename_or_delete_other_users_conversation` assert these behaviors.
 
-**Conversation-sharing boundary:** dedicated workspace conversation sharing/comment routes live in separate routers and were not included in the line-by-line route table above. Their relevant test files are `test_workspace_conversation_sharing.py` and `test_workspace_conversation_comments.py`; these modules still require body-level review before claiming full route coverage. Existing owner-only conversation routes must not be mistaken for workspace sharing authorization.
+**Conversation-sharing boundary:** dedicated workspace conversation sharing/comment routes live in separate routers and are reviewed in the later endpoint/test-body section, with direct tests in `test_workspace_conversation_sharing.py` and `test_workspace_conversation_comments.py`. Existing owner-only conversation routes must not be mistaken for workspace sharing authorization.
 
 ### Attachment retention and concurrency
 
@@ -399,13 +399,13 @@ Shared helpers in `ai-backend/app/routers/projects.py:56-141`:
 4. Project deletion's attachment privatization and historical assistant-link invalidation are directly covered by `test_projects.py:test_project_delete_keeps_attachments_private_and_out_of_workspace_rag`; account cascade privatization is directly covered by `test_account_delete_keeps_other_members_project_uploads_private`. Cleanup-failure rollback and preview-artifact cleanup race/failure permutations remain without direct route-level regression coverage.
 5. Retention behavior is covered on project deletion and account deletion paths; direct PostgreSQL tests also cover assistant snapshot lock filtering, snapshot creation serialization and restore-after-retention. Project/workspace upload-versus-project-deletion and some less common snapshot mutation interleavings remain direct race-test gaps.
 6. Project-member ID cross-project substitution and concurrent member role revocation need direct negative/concurrency cases.
-7. Workspace conversation sharing/comment routers are separately registered and have test modules, but still need body-level route-to-test review. Do not close this gap based on test filenames.
+7. Workspace conversation sharing/comment routers have completed body-level route-to-test review. Direct share tests cover owner/member access, unshare, duplicate, non-member denial and bounded metadata; remaining gaps are duplicate-share conflict, concurrent share/unshare, membership-revocation races and comment notification failure semantics.
 8. No A chat tests, integration environment, provider calls, preview build service, storage service or deployment were executed during this inventory. All evidence is static source/test-body inspection.
 
 
 ## Shared-conversation routes and comments — endpoint/test body review
 
-The earlier section marked these modules pending; this section completes their source/test-body inspection at the same pinned A chat commit.
+This section records the completed source/test-body inspection for these modules at the same pinned A chat commit.
 
 ### Workspace-scoped conversation sharing
 
