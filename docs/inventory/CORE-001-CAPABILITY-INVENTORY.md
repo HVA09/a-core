@@ -78,10 +78,11 @@ The following status is read-only reconciliation against `HVA09-unified-ecosyste
 
 ## Route/service tree index — exact A chat main snapshot
 
-The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 687 blobs, including **29 router modules, 51 service modules, and 104 backend test modules**. The index below records source-module presence; it does not assert that every route/service has been behaviorally accepted. CORE-001 remains open until the modules are mapped to owners, authorization boundaries, relevant tests/evaluations, and current status.
+The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 687 blobs, including **29 router Python files (28 route modules plus package initializer), 51 service Python files (47 implementation modules plus four package initializers), and 104 Python files under the backend test directory (102 `test_*.py` files plus `conftest.py` and package initializer)**. The index below records source-module presence; it does not assert that every route/service has been behaviorally accepted. CORE-001 remains open until the modules are mapped to owners, authorization boundaries, relevant tests/evaluations, and current status.
 
-### Router modules (29)
+### Router files (29)
 
+- `ai-backend/app/routers/__init__.py`
 - `ai-backend/app/routers/admin.py`
 - `ai-backend/app/routers/agent_jobs.py`
 - `ai-backend/app/routers/api_keys.py`
@@ -111,8 +112,12 @@ The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 6
 - `ai-backend/app/routers/workspace_rbac.py`
 - `ai-backend/app/routers/workspaces.py`
 
-### Service modules (51)
+### Service files (51)
 
+- `ai-backend/app/services/__init__.py`
+- `ai-backend/app/services/ai_providers/__init__.py`
+- `ai-backend/app/services/payment_providers/__init__.py`
+- `ai-backend/app/services/tools/__init__.py`
 - `ai-backend/app/services/agent_runtime.py`
 - `ai-backend/app/services/ai_agent.py`
 - `ai-backend/app/services/ai_cost.py`
@@ -163,7 +168,7 @@ The recursive Git tree at `68bd6b9e380bb1d963650da29583b00c8ee0e2e6` contained 6
 
 ### Test/evaluation modules to map
 
-The 104 backend test modules are present under `ai-backend/tests/`. The AI Core-relevant groups already identified in this review include:
+The 104 Python files are present under `ai-backend/tests/`; 102 are `test_*.py` files, plus `conftest.py` and `__init__.py`. The AI Core-relevant groups already identified in this review include:
 
 - Agent/runtime/jobs: `test_agent.py`, `test_agent_runtime.py`, `test_agent_jobs.py`.
 - Provider/model/streaming: `test_ai_providers.py`, `test_ai_failover.py`, `test_provider_analytics.py`, `test_stream_cancellation.py`, `test_vision.py`.
