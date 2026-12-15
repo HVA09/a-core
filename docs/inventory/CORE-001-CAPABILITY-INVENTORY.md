@@ -663,3 +663,56 @@ Direct tests present:
 
 These tests are PostgreSQL-specific and skip on other dialects. They provide direct evidence for _privatize_attachment_ids and assistant snapshot create/restore serialization. They do not directly cover the full top-level wrappers privatize_project_attachments and privatize_account_workspace_attachments, account/workspace cascade side effects, or upload-versus-retention races. The account deletion orchestration tests still monkeypatch the account wrapper; do not generalize the assistant-specific PostgreSQL tests to those wrapper paths.
 
+
+## Persistent agent jobs, runtime boundaries and scheduled-task execution
+
+Reference snapshot remains A chat commit "68bd6b9e380bb1d963650da29583b00c8ee0e2e6". The following are source/test-body findings only; no A chat tests were executed.
+
+### Agent-job routes and worker
+
+- "app/routers/agent_jobs.py:28-79": responses redact application-global MCP server/tool details for non-admin users; job lookup is scoped to both job owner and current workspace membership.
+- "app/routers/agent_jobs.py:81-170": create validates workspace membership, persists conversation/message/job/workflow steps, then dispatches Celery. Queue absence/failure transitions the persisted job to failed and returns 503. Note that queue dispatch occurs after DB commit, so a crash between commit and enqueue can leave a queued record without a Celery message; no transactional outbox is used here.
+- "app/routers/agent_jobs.py:172-203": list is scoped by current user plus active workspace membership; optional workspace filter is membership-checked and limit is clamped 1–100.
+- "app/routers/agent_jobs.py:205-340": pause/cancel are cooperative DB flags; Celery revoke is best-effort with terminate=False. Resume only permits failed/cancelled/paused jobs, resumes first non-succeeded step and rejects after three attempts. Duplicate worker delivery is guarded by an atomic queued→running conditional update in "app/tasks.py:429-476".
+- "app/tasks.py:58-98": worker rechecks active user and current workspace membership at runtime event boundaries; pause/cancel flags are also checked at those boundaries. "app/tasks.py:549-744" checks membership again before persisting results and clears result/source/token fields when access is revoked.
+- "app/tasks.py:181-428": workflow executes ordered steps, checkpoints each attempt, carries only the last three successful step outputs into later context, caps attempts at three, retries failed/empty verification results within job retry budget, and does not retry a security-stop result.
+- Direct test-body evidence in "tests/test_agent_jobs.py":
+  - create returns 202 without inline execution; workflow-step persistence.
+  - successful persistence; checkpoints and resume skips completed steps.
+  - verification retry and non-retry of security stop.
+  - pause queued/running, resume checkpoint, cancel paused.
+  - legacy MCP snapshot redaction.
+  - owner/workspace membership access denial after membership removal.
+  - duplicate delivery does not reclaim running job.
+  - "test_agent_job_stops_and_discards_output_when_membership_is_revoked_during_provider_wait" removes membership between provider events and asserts failed status, no result/source/token persistence and no usage log.
+- Correction to the earlier gap register: "agent-job access after workspace membership revocation" is directly covered by the above endpoint and in-flight worker tests. It is not an open gap. No equivalent test was identified for deleting/deactivating the user or workspace mid-provider wait, or revoking membership during a long-running tool handler that does not emit an intermediate event.
+
+### Agent runtime
+
+- "app/services/agent_runtime.py:136-189": defaults are 3 model rounds, 4 tool calls per round, 8,000 chars per tool result, 20 history messages, 30-second tool timeout; all configured limits must be positive.
+- "app/services/agent_runtime.py:204-240": truncates history, sanitizes user/history text, wraps untrusted tool output and preserves only actually executed tool-call IDs in assistant history.
+- "app/services/agent_runtime.py:241-317": emits lifecycle events, releases DB pool connection before tool I/O, applies per-tool timeout, handles cancellation distinctly, and converts tool exceptions into generic failed ToolResult.
+- "app/services/agent_runtime.py:318-579": regular users do not trigger application-global MCP discovery; only admins may discover MCP tools when enabled. Tool definitions are limited by the configured global allowlist. Untrusted tool results block subsequent tool follow-ups; model-authored pseudo-tool syntax is not treated as execution.
+- Direct test-body evidence in "tests/test_agent_runtime.py": normal tool lifecycle, timeout, invalid limits, global allowlist filtering, untrusted-output wrapping/follow-up block, configuration version tracking, pseudo-tool text rejection, DB pool release around MCP/provider/tool waits, regular-user MCP discovery disabled, admin MCP discovery, truncation of over-budget tool calls and neutralization of forged untrusted-data delimiters.
+- Remaining gap: the runtime still relies on global tool allowlisting and the current application-admin MCP gate; this is not per-agent/per-run delegated authorization. No runtime test proves enforcement of governance fields such as agent_profile, permission_level, resource_scope or approval_policy. This remains a CORE-004/security integration gate, not a reason to duplicate A chat's registry.
+
+### Scheduled-task routes and worker
+
+- "app/routers/scheduled_tasks.py:32-97": task lookup is owner-scoped and requires current workspace membership plus scheduled_tasks.manage; schedules must be in the future and weekly schedules require weekday.
+- "app/routers/scheduled_tasks.py:99-193": list/create/update enforce permission; custom RBAC permission is checked dynamically, not cached in the route.
+- "app/routers/scheduled_tasks.py:194-366": run history, manual run, failed-run retry and delete all pass through owner+permission check. Manual/retry execution writes a run record before queueing; Celery failure falls back to inline execution. Retry accepts failed runs only and creates a new run row.
+- "app/tasks.py:808-1068": worker validates task, active user/workspace, membership and scheduled_tasks.manage before AI execution; revoked permission deactivates the schedule and records failure. Agent-mode schedule creates a persistent AgentJob and advances/deactivates the schedule before enqueue. Standard mode persists conversation/messages/usage and then attempts notification; notification failure is logged without changing the completed run.
+- "app/tasks.py:1069-1115": due-run discovery is bounded to 50 tasks; each due slot is represented by (task_id, scheduled_for) and protected by the unique database constraint on those fields so duplicate workers cannot claim the same scheduled slot.
+- "app/models/scheduled_task_run.py:14-31": unique (scheduled_task_id, scheduled_for) and indexes; manual/retry runs use nullable scheduled_for, so this uniqueness key does not deduplicate repeated manual/retry requests.
+- Direct test-body evidence:
+  - "tests/test_scheduled_tasks.py": CRUD/future validation, other-workspace denial, duplicate scheduled slot rejected by DB unique constraint, ordinary member denied scheduled_tasks.manage, custom-role manager can manage only their own tasks and permission revocation blocks subsequent route actions, worker deactivates a schedule and records failure when manage permission is revoked before execution.
+  - "tests/test_scheduled_task_runs.py": manual run creates history/conversation; other user cannot run/read history; provider failure is recorded; scheduled Agent mode creates persistent AgentJob.
+  - "tests/test_scheduled_task_retry.py": one failed run can be retried; no concurrent retry test.
+  - "tests/test_scheduled_task_timezone.py": DST wall-clock preservation, weekly local time, invalid timezone rejection and UTC default.
+- Gaps / questions:
+  - The retry route has no visible lock or idempotency key on the original failed run; concurrent retry requests can each create a new run. No direct concurrent retry/replay test was identified. This is a source-level race hypothesis, not runtime-verified.
+  - No test specifies whether revoking scheduled_tasks.manage after a scheduled AgentJob has already been enqueued must cancel that AgentJob. The scheduled-task worker checks the permission before creating the AgentJob; the AgentJob worker thereafter checks membership/active user, not this scheduled-task permission.
+  - No actual multi-worker race test for due-slot claiming was identified; current evidence is the database uniqueness constraint and a single-process duplicate-slot test.
+  - Manual/retry runs have nullable scheduled_for, so the due-slot uniqueness constraint does not provide idempotency for those API paths.
+  - Queue dispatch is not transactionally coupled to run/job creation; the code records failure when enqueue throws, but a process crash after commit and before enqueue is not directly covered by an outbox/recovery test.
+
