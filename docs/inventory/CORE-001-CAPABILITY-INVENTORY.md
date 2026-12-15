@@ -180,3 +180,56 @@ The 104 Python files are present under `ai-backend/tests/`; 102 are `test_*.py` 
 - Audit/observability: `test_audit.py`, `test_workspace_audit.py`, `test_observability.py`, `test_posthog_analytics.py`, `test_latency_analytics.py`.
 
 This is a prioritized test map, not a claim that the remaining test modules are irrelevant. The next CORE-001 pass must map the remaining router/service modules and any relevant unlisted tests/evaluation scripts before closure. None of these A chat tests were executed in this review.
+
+### Router-to-test traceability pass
+
+The following is a first-pass filename-level map based on the exact tree snapshot. It is not a statement that tests were executed or that every route branch is covered. Where multiple related tests exist, the map lists the most directly relevant modules; route-level coverage and negative cases still require a test-by-test review.
+
+| Router | Test references located in the same snapshot |
+|---|---|
+| `admin.py` | `test_admin.py` |
+| `agent_jobs.py` | `test_agent_jobs.py`, `test_agent_runtime.py` |
+| `api_keys.py` | `test_api_keys.py` |
+| `assistant_workspace_shares.py` | `test_assistant_workspace_shares.py`, `test_assistant_workspace_shares_access.py` |
+| `assistants.py` | `test_assistants.py` |
+| `billing.py` | `test_billing.py` |
+| `chat.py` | `test_chat.py`, `test_chat_request.py`, `test_chat_model_compare.py`, `test_chat_web_search.py`, `test_stream_cancellation.py`, `test_stream_db_session.py`, `test_chat_stream_pool_acceptance.py` |
+| `conversations.py` | `test_conversations.py`, `test_shared_conversations.py`, `test_conversation_sharing.py` |
+| `files.py` | `test_files.py`, `test_file_text_extractor.py`, `test_file_reindex.py`, `test_file_read_leases.py`, `test_upload_leases.py`, `test_upload_cleanup_intents.py` |
+| `folders.py` | `test_folders.py` |
+| `memories.py` | `test_memories.py` |
+| `notifications.py` | `test_notifications.py` |
+| `oauth.py` | `test_oauth.py` |
+| `project_files.py` | `test_project_files.py`, `test_project_archive.py`, `test_project_collaboration.py` |
+| `project_memories.py` | `test_project_memories.py`, `test_project_memories_access.py` |
+| `projects.py` | `test_projects.py`, `test_project_collaboration.py`, `test_project_archive.py`, `test_project_preview_build_route.py`, `test_project_preview_artifacts.py` |
+| `public_assistants.py` | `test_public_assistants.py` |
+| `saved_prompts.py` | `test_saved_prompts.py` |
+| `scheduled_tasks.py` | `test_scheduled_tasks.py`, `test_scheduled_task_runs.py`, `test_scheduled_task_retry.py`, `test_scheduled_task_timezone.py` |
+| `shared_conversations.py` | `test_shared_conversations.py`, `test_shared_conversation_bounds.py`, `test_conversation_sharing.py` |
+| `tags.py` | `test_tags.py` |
+| `users.py` | `test_profile.py`, `test_auth.py`, `test_auth_sessions.py`, `test_account_security.py` |
+| `webhooks.py` | `test_webhooks.py` |
+| `workspace_conversation_comments.py` | `test_workspace_conversation_comments.py` |
+| `workspace_conversation_shares.py` | `test_workspace_conversation_sharing.py` |
+| `workspace_members.py` | `test_workspace_members.py`, `test_workspace_rbac_permissions.py` |
+| `workspace_rbac.py` | `test_workspace_rbac_permissions.py`, `test_workspace_usage.py`, `test_workspace_audit.py` |
+| `workspaces.py` | `test_workspaces.py`, `test_workspace_usage.py`, `test_workspace_ai_daily_limit.py`, `test_workspace_default_model.py`, `test_workspace_audit.py` |
+
+### Service-to-test traceability — prioritized map
+
+| Service family | Test references located |
+|---|---|
+| Agent runtime and provider loop | `test_agent_runtime.py`, `test_agent.py`, `test_agent_jobs.py` |
+| Provider adapters, failover, stream and usage | `test_ai_providers.py`, `test_ai_failover.py`, `test_provider_analytics.py`, `test_stream_cancellation.py`, `test_vision.py` |
+| Tool registry, schemas and built-ins | `test_tool_registry.py`, `test_tools.py`, `test_code_execution.py`, `test_python_tool.py`, `test_data_analysis.py`, `test_web_search.py` |
+| MCP client and transport | `test_mcp_client.py`, `test_mcp_ssrf_transport.py` |
+| RAG, embeddings, image retrieval and citations | `test_rag.py`, `test_rag_index_fingerprints.py`, `test_image_rag.py`, `test_embedding_configuration.py`, `test_rag_eval_dataset.py`, `test_compare_rag_reports.py`, `test_citation_evaluation.py` |
+| Prompt context and source handling | `test_prompt_context.py`, `test_chat.py`, `test_rag.py` |
+| Workspace/project access and RBAC | `test_workspace_rbac_permissions.py`, `test_project_files.py`, `test_project_memories_access.py`, `test_tool_registry.py` |
+| Storage, leases, retention and cleanup | `test_storage.py`, `test_storage_s3.py`, `test_storage_profiles.py`, `test_storage_cleanup_outbox.py`, `test_file_read_leases.py`, `test_upload_leases.py`, `test_upload_cleanup_intents.py`, `test_file_reindex.py` |
+| Preview, archive and project artifacts | `test_project_archive.py`, `test_project_preview_builder.py`, `test_project_preview_artifacts.py`, `test_project_preview_artifact_management.py` |
+| OAuth, email, webhook and payment adapters | `test_oauth.py`, `test_email_service.py`, `test_webhooks.py`, `test_billing.py` |
+| Audit, analytics and observability | `test_audit.py`, `test_workspace_audit.py`, `test_posthog_analytics.py`, `test_latency_analytics.py`, `test_observability.py` |
+
+**Unresolved mapping work:** inspect each listed router/service implementation and test body to confirm route registration, authorization-before-side-effect ordering, negative cases, revocation/cancellation behavior, and any missing direct tests. In particular, the filename map does not establish dedicated coverage for every helper (for example API versioning, AI cost calculation, project-file retention, or every preview-artifact registry path). Record uncovered items as gaps rather than assuming adjacent tests cover them.
