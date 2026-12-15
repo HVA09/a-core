@@ -749,6 +749,47 @@ Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. This
 - The atomic rate-limit unit test mocks `check_daily_rate_limit`; a real multi-worker Redis concurrency test is not evidenced by this review.
 - No test was identified for webhook encryption-key rotation, enqueue-process crash recovery beyond the persisted delivery sweep, or concurrent endpoint secret rotation while a delivery is sending. Keep these as explicit operational/concurrency gaps, not confirmed vulnerabilities.
 
+## Conversation sharing, comments and assistant-workspace sharing audit
+
+Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. This is endpoint/service and direct test-body inspection only; no A chat tests were executed.
+
+### Public token-based conversation shares
+
+- `app/routers/shared_conversations.py:46-162`: create/list/revoke operations are scoped to the conversation owner. Share tokens are generated with `secrets.token_urlsafe(32)`; only SHA-256 token hashes are persisted. Optional expiry and password hashes are stored; token input is bounded to 256 characters. Lookup rejects missing/deleted conversations and expired links.
+- `shared_conversations.py:196-286`: public serialization bounds message count, per-message and aggregate content, and source count/snippet lengths; source metadata is projected to an allowlisted schema. URLs are retained only for HTTP(S); storage/file IDs and arbitrary metadata are omitted.
+- `shared_conversations.py:287-365`: access count uses an atomic SQL increment. Password-protected access is rate-limited by token hash and client IP (5 attempts / 60 seconds); production fails closed if the limiter is unavailable. After successful access, share validity is reloaded before serialization.
+- Direct test-body evidence: `tests/test_shared_conversations.py:16-92` covers owner list/revoke, foreign-user management denial and normal link lifecycle; `93-159` covers expiry display and deleted/trash conversation denial. `tests/test_shared_conversation_bounds.py:19-79` asserts 100-message history cap, truncation and source metadata allowlisting (no file ID, javascript URL or internal debug field); `80-122` asserts per-message and aggregate content caps.
+- **Coverage gap:** these inspected test modules do not directly exercise password success/failure, rate-limit exhaustion/unavailable-limiter behavior, expiry at the public access endpoint, or revocation racing with an in-flight public read. Keep the route's source behavior distinct from test evidence; these cases remain unverified by the inspected direct tests.
+
+### Workspace-shared conversations
+
+- `app/routers/workspace_conversation_shares.py:27-113`: workspace-shared source metadata omits URLs, storage IDs and provider metadata; message history is bounded by count, per-message and aggregate text limits. Membership is checked against the requested workspace; conversation ownership helper requires current user and non-deleted conversation.
+- `workspace_conversation_shares.py:115-209`: owner can inspect/share/unshare a conversation associated with the workspace. Sharing rejects non-workspace conversations, requires owner membership, and rejects an existing share with 409. These operations do not use the workspace lock pattern present in assistant sharing and project-member grant flows; concurrent duplicate share/unshare and membership removal were not directly tested.
+- `workspace_conversation_shares.py:210-353`: workspace members can list up to 100 active shared conversations, read bounded detail and duplicate a shared conversation. Duplication copies message content/source metadata and summary into a new conversation owned by the requesting member, resets folder/project/assistant/parent linkage, and clears feedback/bookmark flags.
+- Direct test-body evidence: `tests/test_workspace_conversation_comments.py:17-60` creates a workspace conversation share through the actual endpoint as setup, then adds a workspace member. It indirectly exercises the share-create path but does not assert the share response fields or conflict behavior. The same module's tests at 62-112 verify member list/create comments and notification fanout; 113-145 verify message targeting and reject a message ID from outside the conversation; 146-227 verify author update/delete and that another member cannot edit while workspace admin can delete; 228-239 verify non-member denial.
+- No dedicated backend test module for workspace-conversation share get/list/detail/duplicate/unshare endpoints was found in the pinned test tree. The comment fixture's setup calls share-create, but it is not direct coverage for the other routes. This is an explicit route-coverage gap, not proof of incorrect behavior.
+
+### Workspace conversation comments
+
+- `app/routers/workspace_conversation_comments.py:24-101`: every route requires current workspace membership and a currently shared, non-deleted conversation; comment IDs are scoped to that conversation. Serialization resolves author email and exposes only comment fields.
+- `workspace_conversation_comments.py:102-199`: members list and create comments; optional message ID must belong to the same conversation. Comment is committed before notification fanout; notifications are created for other workspace members and queued for WebSocket delivery as background tasks.
+- `workspace_conversation_comments.py:200-250`: author may edit/delete own comment; workspace owner/admin may edit/delete another member's comment; other members receive 403.
+- **Failure semantics gap:** comment persistence commits before notification creation/fanout. Existing success-path test checks notifications, but no direct test was identified for partial notification creation failure or background WebSocket delivery failure. The product owner should decide whether notification delivery is best-effort (current apparent behavior) or requires a durable outbox/retry contract.
+
+### Assistant-to-workspace sharing
+
+- `app/routers/assistant_workspace_shares.py:20-79`: lookup is owner-scoped; membership is required for list operations. `_lock_owned_assistant` refreshes and locks the assistant row after workspace lock acquisition.
+- `assistant_workspace_shares.py:80-212`: list returns up to 100 shared assistants and marks edit rights only for the owner. Share/unshare acquires workspace lock, rechecks membership and assistant ownership after lock, then creates/deletes the share row. Existing share conflicts return 409; missing unshare returns 404.
+- Direct test-body evidence: `tests/test_assistant_workspace_shares.py:42-85` covers share/list/unshare and read-only member output; `86-121` covers use of a shared assistant in chat; `122-182` covers non-member denial and non-owner unshare denial; `183-259` coordinates assistant deletion while waiting for workspace lock and asserts both share and unshare reject stale assistant state. `tests/test_assistant_workspace_shares_access.py:9-54` covers external-user denial for list/share/unshare.
+- This is stronger direct lifecycle/race coverage than the workspace-conversation share endpoints; do not generalize its locking guarantees to the latter.
+
+### Remaining direct coverage questions
+
+- Public share: password flow, limiter exhaustion/failure, and revoke-vs-read concurrency.
+- Workspace conversation share: direct assertions for get/list/detail/duplicate/unshare, duplicate share conflict, and concurrent share/unshare or workspace membership revocation.
+- Comment notification fanout: persistence/failure semantics when notification creation or background delivery fails.
+- Assistant share: the inspected tests cover stale assistant deletion after workspace-lock wait; they do not establish multi-worker DB-lock behavior across all supported database engines or membership revocation after the lock.
+
 ## Evaluation inventory — RAG, citations and specialist-agent quality
 
 Reference remains A chat `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. This section separates implementation, fixtures, offline test assertions, and actual execution status. No A chat test suite or live/model evaluation was run during this A Core review.
