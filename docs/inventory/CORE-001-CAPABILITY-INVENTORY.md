@@ -749,6 +749,68 @@ Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. This
 - The atomic rate-limit unit test mocks `check_daily_rate_limit`; a real multi-worker Redis concurrency test is not evidenced by this review.
 - No test was identified for webhook encryption-key rotation, enqueue-process crash recovery beyond the persisted delivery sweep, or concurrent endpoint secret rotation while a delivery is sending. Keep these as explicit operational/concurrency gaps, not confirmed vulnerabilities.
 
+## Evaluation inventory — RAG, citations and specialist-agent quality
+
+Reference remains A chat `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. This section separates implementation, fixtures, offline test assertions, and actual execution status. No A chat test suite or live/model evaluation was run during this A Core review.
+
+### RAG retrieval benchmark — implementation and fixture
+
+- `app/services/rag_evaluation.py:13-120`: deterministic cosine similarity rejects empty, dimension-mismatched, zero, non-finite and overflowed vectors; ranking rejects missing/duplicate document IDs and uses stable input-order tie breaking; metric calculation validates (k), unique ranked IDs and relevance grades 0/1/2, then calculates Recall@k, Precision@k, nDCG@k and reciprocal rank.
+- `scripts/evaluate_rag_retrieval.py:42-138`: canonical dataset SHA-256 and schema/ID/label validation; offline summary reports case/document/domain/grade counts and explicitly states no live requests. The fixture is loaded locally.
+- `evaluate_rag_retrieval.py:140-294`: validates the full dataset and top-k candidate-pool constraint before resolving provider identity or sending embedding requests; embeds document corpus in one service call and queries sequentially; emits dataset and embedding fingerprints, aggregate/by-domain metrics, per-case ranked documents and diagnostics for irrelevant top-1 and first relevant rank. This is embedding-ranking evaluation only, not final answer quality.
+- `evaluate_rag_retrieval.py:295-354`: default and `--validate-only` modes are offline; live provider calls require explicit `--run-live`; output path is prevented from overwriting the fixture. Live execution can consume provider quota or incur cost and was not authorized or run in this review.
+- Fixture `tests/fixtures/rag_retrieval_eval_cases.json`: 20 synthetic bilingual cases, 100 candidate documents across seven domains, with graded relevance and a critical-failure description per case. This is a small synthetic ranking corpus, not a representative user corpus.
+- Direct test-body evidence in `tests/test_rag_eval_dataset.py`: fixture schema/IDs/labels/domain and Arabic coverage (46-110); vector validation/ranking/metrics (112-255); mocked deterministic evaluator behavior and fixture validation (256-398); invalid corpus/top-k rejected before provider calls and config checked before requests (399-462); default CLI no-provider behavior, explicit live opt-in and mutually exclusive modes (463-523); irrelevant top-1 diagnostics, stable dataset digest and fixture overwrite protection (524-594).
+- No live embedding baseline exists in the inspected repository evidence. The fixture and mocked unit tests prove data/metric plumbing, not retrieval quality for a real embedding model or A chat users.
+
+### RAG report comparison
+
+- `scripts/compare_rag_reports.py:33-263`: validates report schema, finite/range-bounded metric values and metadata; classifies higher/lower-is-better metrics.
+- `compare_rag_reports.py:292-361`: recalculates ranking metrics from each case's ordered document/relevance rows and rejects reports whose recorded metrics disagree with the rankings.
+- `compare_rag_reports.py:362-579`: requires matching dataset digest, case count, top-k, domain/case identifiers, critical-failure guidance, candidate document IDs and relevance/title labels before comparison; reports macro, per-domain and per-case changes, including cases where an aggregate improvement hides a top-1 regression.
+- Direct test-body evidence in `tests/test_compare_rag_reports.py:179-444`: improvement/regression classification; corpus/settings mismatch; malformed report and secret rejection; local CLI input/output behavior and overwrite protection; per-case regression visibility; inconsistent diagnostics/aggregates; missing case rows; substituted candidate documents; altered relevance labels; duplicate document IDs; cosine range/order consistency; and metric/top-k consistency.
+- Comparison is deterministic over saved reports and does not call a provider. It is descriptive, not an automatic model-selection or deployment gate.
+
+### Citation-ID consistency
+
+- `app/services/citation_evaluation.py:16-60`: strips fenced and inline Markdown code examples before searching for app-style source IDs.
+- `citation_evaluation.py:62-107`: counts `[S#]`, `[W#]`, `[D#]` references against available source IDs; reports unsupported IDs, citation precision and source coverage. It performs no model, network or database calls.
+- Direct test-body evidence in `tests/test_citation_evaluation.py:8-112`: valid/unsupported IDs and repeated citations; no-citation vs unsupported-citation distinction; malformed/duplicate source metadata; empty answer; inline/fenced code exclusion; unclosed fenced-code handling.
+- **Hard limitation:** ID consistency is not semantic entailment. No assertion proves that a cited source actually supports the adjacent claim, that the answer is factually correct, or that citation ranking is useful. No reference-answer semantic citation benchmark was identified.
+
+### Specialist-agent evaluation rubric and fixture
+
+- `docs/AI_SPECIALIST_EVALUATION.md:1-125`: proposed evaluation rubric covers technical correctness, completeness, evidence, teaching quality, executable output, safety, tool-use honesty and cross-domain consistency. It defines 0–4 scoring and proposed acceptance thresholds, explicitly not current results or an approved release gate.
+- `tests/fixtures/ai_specialist_eval_cases.json`: 37 structured prompts (five each for networking, Linux, programming, cybersecurity, cloud and teaching; seven cross-domain), with level, task type, criteria, critical failures and expected evidence. Fixture description explicitly says it has not been run against a model and contains no generated answer scores.
+- `tests/test_ai_specialist_eval_dataset.py:1-70`: structural integrity checks for required fields, unique IDs, domain coverage, minimum per-domain counts and cross-domain cases. These assertions validate the fixture only; they do not execute an agent or score model responses.
+- **Not implemented/evidenced:** no model-response runner, adjudicated reference answers, independent scoring records, baseline model report, inter-rater agreement, or repeatability/confidence analysis was identified in this snapshot. The 0–4 rubric and thresholds are proposed, not owner-approved acceptance criteria.
+
+### Evaluation status matrix
+
+| Evaluation asset | Exists in source | Direct offline test evidence | Live/model execution evidenced here | What it can establish |
+|---|---|---|---|---|
+| RAG retrieval corpus | 20 cases / 100 synthetic candidates | Dataset validation and fixture assertions | No | Corpus structure and labels only |
+| RAG metric engine/runner | Cosine ranking, Recall/Precision/nDCG/MRR, diagnostics | Mocked embeddings and deterministic metric assertions | No | Metric plumbing, not real retrieval quality |
+| RAG report comparator | Corpus-aware comparison and per-case regression checks | Comparator unit-test bodies | No | Correct comparison of saved reports |
+| Citation ID checker | Source-ID syntax and consistency | Citation unit-test bodies | No | ID consistency only, not semantic support |
+| Specialist-agent rubric | Seven domains and 37 prompt cases | Fixture structure/coverage assertions | No | Evaluation dataset integrity only |
+| Specialist-agent quality scores | No execution/scoring pipeline evidenced | None | No | No model-quality conclusion is available |
+
+## Blocked — external owner/security triage
+
+The following cannot be resolved from A Core documentation or read-only source inspection. They remain blocked pending explicit decisions from the A chat product/security/operations owners. They are not confirmed vulnerabilities.
+
+| Item | Evidence and current uncertainty | Specific owner decision / validation required |
+|---|---|---|
+| Project-linked general attachment ACL | `files.py` general attachment routes use workspace membership helpers while project policy separately models ProjectMember and `projects.manage`. Tests do not cover a basic workspace member without either project grant. | Confirm whether project attachments must enforce project-level read/edit roles; specify allowed roles for list, download, upload, attach/detach, image indexing and delete; then add direct role-matrix regression tests. |
+| Notification WebSocket revocation | HTTP dependency checks token version and persisted JTI/session; WebSocket handshake visibly checks JWT/user active state and receive loop does not revalidate. Gateway/connection-manager behavior is unknown. | Define whether revoked/expired sessions must be rejected at handshake and actively disconnected after revocation; identify the authoritative session signal and add handshake plus mid-connection tests. |
+| Preview publish vs ACL revocation | Build rechecks ACL after builder I/O, then performs storage publication and registry insertion without a further visible ACL check. | Decide whether a final ACL check is required after storage I/O and before registration/URL return; define cleanup of newly published objects if authorization is lost; add a coordinated race test. |
+| Preview publish vs project deletion | Project deletion enumerates current preview objects before acquiring the workspace lock; a concurrent build may publish/register after enumeration. | Define a serialized project/preview lifecycle (shared lock or equivalent), orphan cleanup/recovery semantics and a concurrency test covering delete/build overlap. |
+| API-key revocation during provider wait | `/v1/chat` checks key at request authentication but does not visibly recheck before persisting after provider I/O. | Decide whether revocation blocks only new requests or also prevents completion/persistence of already-authorized requests; test the chosen contract. |
+| Webhook encryption-key rotation | Webhook secret encryption derives from `JWT_SECRET_KEY`; round-trip tests exist, but no migration/versioned key rotation test was identified. | Operations owner must define a versioned encryption-key lifecycle and rotation/re-encryption/recovery procedure before rotating the JWT signing secret. |
+
+Other unclosed test gaps remain engineering work rather than externally decidable findings: real multi-worker Redis quota concurrency; concurrent OAuth callback/refresh regression tests (source has state row locking and refresh CAS); scheduled-task retry idempotency, enqueue crash recovery and multi-worker due-slot tests; project-retention/upload races; project-memory viewer write denial; RAG stale/revoked scope cases; and agent-job user/workspace deletion or non-cooperative long-tool revocation behavior. Keep each open until a direct test or explicit product contract closes it.
+
 ## Additional route and concurrency audit — project lifecycle, previews and OAuth
 
 Reference remains A chat commit `68bd6b9e380bb1d963650da29583b00c8ee0e2e6`. Static source and test-body inspection only; no A chat tests were executed and no A chat changes were made.
