@@ -274,3 +274,30 @@ The following is a first-pass filename-level map based on the exact tree snapsho
 6. Route registration was checked centrally, but the remaining router/service modules still need body-level authorization, side-effect, dependency and failure-path inspection. The current matrix is not a complete audit of all 28 route modules and 47 implementation service modules.
 7. Branch-protection required checks and external deployment health were not independently verified.
 
+
+## Governance source traceability — read-only references
+
+The active governance sources were re-read on 2026-12-15. The governance repository remains unchanged.
+
+- `HVA09-unified-ecosystem-governance/docs/TASK_REGISTER.md` at blob `939fb87430bb86ba511dd3bb56354a50b8e3fc1c`:
+  - lines 56–62 are the authoritative current state and exit conditions for CORE-001 through CORE-007.
+  - CORE-001 explicitly requires route/service/test/evaluation coverage before closure.
+  - CORE-003 explicitly remains Blocked until a direct owner decision defines use cases, requirements and acceptance criteria; the historical specialist requirements document is non-operative.
+  - CORE-004 records the missing runtime enforcement of `agent_profile`, `permission_level`, `resource_scope` and `approval_policy`, and prohibits T2/T3/MCP expansion before design/tests.
+  - CORE-005 prohibits a parallel vector store or memory DB and records the attachment-retention policy gate.
+  - CORE-006 distinguishes offline fixture validation from live retrieval baseline and requires semantic grounding/critical-safety review.
+  - CORE-007 states that no production Gateway service/endpoint or model is approved.
+- `docs/AI_CORE_CAPABILITY_INVENTORY.md` at blob `c8f4cf443f3f504d44ff673b0ac079e85d169dd4`:
+  - lines 1–16 establish the active CHAT/CORE/GOV scope, historical-only status of cancelled projects, and the rule that a roadmap claim does not prove implementation, test success or deployment.
+  - lines 38–52 provide older source/test references explicitly labelled historical and require current-main source and test verification before reuse.
+  - lines 85–91 define the inventory closure sequence: current-main audit, owner/interface/tests/permissions/deployment mapping, classification and SHA/PR/CI evidence.
+- `docs/AI_CORE_AGENT_TOOL_MATRIX.md` at blob `97906d3aa3c72134af809ae3def2c6743f045644`:
+  - lines 4–6 clarify this is a design baseline, not activated tools, and that the owning product service must authorize execution.
+  - lines 12–17 define T0–T3 and require specific human approval for T2/T3.
+  - lines 58–65 define tool-context, ownership, untrusted-output and deny-by-default rules.
+  - lines 76–97 list acceptance tests and state that the matrix is not an executable registry until CORE-001, owner requirements, scoped authorization and threat-model gates are complete.
+- `docs/UNIFIED_SCOPE_3_WORKSTREAMS_2026-12-05.md` at blob `c838d1353eeaadf00d135091dabffcde4b198de0`:
+  - lines 6–20 define the only active workstreams as AI Chat App, AI Core and governance; Lumen/education and ERP are cancelled, not dependencies or future targets.
+  - lines 31–48 prohibit shared identity/data/resources with cancelled projects and define the active-scope reconciliation rule.
+
+**Reconciled state remains:** CORE-001 In Progress; CORE-002 Proposed; CORE-003 Blocked; CORE-004, CORE-005, CORE-006 and CORE-007 In Progress. This document does not modify or supersede the governance register.
