@@ -540,3 +540,57 @@ This finding is kept in the inventory only; no A chat modification was made.
 - "app/routers/saved_prompts.py:16-171" uses owner-scoped CRUD and stores immutable versions on create/update/restore; "tests/test_saved_prompts.py" covers CRUD, case-insensitive duplicate name, user privacy, version listing and restore.
 - "app/routers/notifications.py:19-63" scopes list/read/read-all by current user; "tests/test_notifications.py" covers owner denial and read state. The list limit has no explicit upper-bound validation in the inspected route; bounded pagination/limit validation remains a hardening/test gap.
 
+
+## Chat execution, streaming, billing and administrative route review
+
+Source pin: A chat "68bd6b9e380bb1d963650da29583b00c8ee0e2e6". Static source/test-body inspection only.
+
+### Chat and model execution — "app/routers/chat.py:278-2473"
+
+- Model selection is restricted to the user's effective allowed model list; workspace lookup is membership-scoped; project selection checks same workspace plus "can_read_project"; assistant selection requires owner or workspace share.
+- Existing conversation reuse filters by conversation ID + current user + workspace and calls "_get_authorized_file_context_conversation" to reject deleted conversations, removed workspace membership, revoked project access and revoked assistant share.
+- File context uses bounded recent history, source sanitization and RAG scope parameters. "_build_file_context" rechecks live conversation ACL before retrieval and after remote embedding/retrieval wait; it does not fall back to full extracted text after access revocation. Explicitly attached files are loaded from personal scope or matching workspace/project scope.
+- User and project memory context are separately bounded; project memory loads only after "can_read_project". Assistant and project instructions are sanitized and explicitly lower priority than system/safety rules.
+- Non-stream chat routes agent/calculator/Python/data-analysis/web-search/provider branches, applies account/workspace quota gates, records messages/usage, and releases the DB connection before provider/web-search waits where implemented.
+- SSE route handles tool lifecycle events, prevents automatic full-agent retry after a tool has started, cancels the agent task on generator teardown, emits timeout/error events, closes provider iterator, checks client disconnect before persisting final output, and releases the DB connection before ordinary provider streaming.
+- Vision route verifies owner conversation and live workspace/project/assistant ACL, checks again after image materialization and after remote vision provider returns, then rechecks the attachment link before persistence.
+- Feedback/bookmark/delete/regenerate/edit routes are conversation-owner scoped. Regenerate/edit preserve the existing user turn, avoid partial-response persistence on idle timeout/disconnect and close the provider iterator.
+
+Direct test-body evidence:
+- "tests/test_chat.py:test_chat_rejects_disallowed_model", "test_chat_persists_selected_model", "test_chat_includes_saved_user_memory_in_ai_context", "test_chat_truncates_oversized_conversation_summary".
+- File-context and untrusted-input cases: "test_chat_includes_attached_file_text_as_untrusted_context", "test_chat_attaches_requested_file_before_building_context", "test_chat_context_keeps_explicit_upload_when_rag_returns_other_file", "test_chat_context_reports_explicit_attachment_when_text_is_unavailable", "test_chat_rejects_file_belonging_to_another_user".
+- Revocation before context/provider: "test_project_memory_is_not_loaded_when_access_is_denied", "test_agent_chat_rejects_project_conversation_after_project_access_revocation", "test_compare_rejects_revoked_workspace_membership_before_context_load", "test_vision_rejects_revoked_workspace_membership_before_image_lookup".
+- Streaming and lifecycle: "test_regenerate_replaces_last_assistant_without_duplicate_user_message", "test_regenerate_idle_timeout_does_not_persist_partial_reply", "test_edit_stream_idle_timeout_does_not_persist_partial_reply", "test_stream_idle_timeout_does_not_persist_partial_reply", "test_stream_stops_and_does_not_persist_partial_response", "test_chat_stream_releases_single_postgres_pool_slot_during_blocked_provider_wait", "test_regenerate_releases_read_transaction_before_ai_stream", "test_edit_releases_read_transaction_before_ai_stream".
+- Agent retry policy: "tests/test_agent.py:test_agent_stream_failure_marks_original_request_safe_to_resend" and "test_agent_stream_failure_after_tool_start_blocks_automatic_retry"; runtime tests cover tool timeouts, global allowlist, untrusted output, MCP gating and DB pool release.
+
+Remaining chat-specific gaps:
+1. Agent SSE task cancellation after client disconnect while a tool is already running has no direct route-level regression test identified; ordinary stream cancellation and agent retry policy are covered separately.
+2. Revocation during the final provider generation window (after retrieval/context is authorized but before final non-vision chat reply persistence) is not directly tested; distinguish this from the explicit retrieval and vision rechecks that do exist.
+3. The project-attachment ACL inconsistency documented above means chat's own project context checks do not repair direct file-router list/download/upload authorization.
+4. Some SSE tool branches persist the user turn before the result event generator; failure/partial-persistence semantics differ by tool and need a single explicit contract/test matrix.
+5. No A chat tests were run in this inventory.
+
+### Billing and payment-provider routes
+
+Source: "app/routers/billing.py:34-322"; providers "services/payment_providers/factory.py", "stripe_provider.py", "paypal_provider.py".
+
+- Public plan list returns active plans; subscription/usage are current-user scoped.
+- Checkout validates active plan and takes a PostgreSQL advisory transaction lock keyed by user ID to prevent duplicate concurrent checkout creation; provider checkout uses server-configured return/cancel URLs, not client-supplied redirect URLs.
+- Cancellation releases the DB connection during provider call, then reloads/locks the exact subscription row by local ID/user/provider ID before changing local state.
+- Webhook routes verify provider signature (Stripe locally, PayPal through remote verification), store a unique payload hash to deduplicate repeats, then apply supported event types and persist subscription state before email/WebSocket notifications.
+- Stripe uses official signature construction; PayPal verifies via PayPal API and maps activated/updated/cancelled events. Provider factory only selects a configured Stripe or PayPal adapter.
+
+Direct test-body evidence in "tests/test_billing.py": public plan list, user subscription/usage, checkout URL, unknown plan rejection, checkout-completed subscription creation, invalid signature rejection, cancellation, auth requirement and ignoring client-supplied redirect URLs. "tests/test_admin.py" includes subscription notification integration and plan entitlement administration.
+Gaps: no explicit duplicate billing webhook replay test, concurrent checkout race test, cancellation-versus-replacement race test, or PayPal remote signature-verification integration test was identified. Provider tests are mocked; no live payment provider was contacted.
+
+### Admin and cross-account operations
+
+Source: "app/routers/admin.py:55-695".
+
+- All admin endpoints depend on "require_admin". Analytics query windows for latency/providers/models/cost/feedback are clamped to 1–365 days; user/conversation/audit listing is paginated and capped at 100.
+- Plan update validates positive limits and normalizes allowed models, clears public plan cache and audits the change.
+- Admin user activation/deactivation increments token_version; deactivation revokes persisted sessions. Admin account deletion locks user, runs DB-side attachment retention, queues storage cleanup, records audit in same transaction and dispatches only after commit. Self-deletion through admin route is rejected.
+- Admin conversation deletion and audit listing are privileged and paginated.
+- Direct test-body evidence in "tests/test_admin.py": regular-user rejection, admin stats/users/plan/conversation/log access, self-delete denial, admin deletion retention ordering and rollback, analytics access, provider status, cost/pricing/unpriced reporting, plan entitlement update and token/session invalidation.
+- Gap: daily analytics and CSV endpoints accept a days parameter without the same explicit 1–365 clamp present in other analytics routes; direct oversized/negative-days tests were not identified. Admin destructive operations have targeted tests but no concurrent admin-delete versus active stream/job test.
+
