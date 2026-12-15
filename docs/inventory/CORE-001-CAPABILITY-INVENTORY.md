@@ -594,3 +594,16 @@ Source: "app/routers/admin.py:55-695".
 - Direct test-body evidence in "tests/test_admin.py": regular-user rejection, admin stats/users/plan/conversation/log access, self-delete denial, admin deletion retention ordering and rollback, analytics access, provider status, cost/pricing/unpriced reporting, plan entitlement update and token/session invalidation.
 - Gap: daily analytics and CSV endpoints accept a days parameter without the same explicit 1–365 clamp present in other analytics routes; direct oversized/negative-days tests were not identified. Admin destructive operations have targeted tests but no concurrent admin-delete versus active stream/job test.
 
+
+## Account profile, export, password and self-service deletion
+
+Source: "app/routers/users.py:47-467".
+
+- GET /me is authenticated and returns the current user profile.
+- GET /me/export counts records and text characters before loading export data; rejects over-limit exports with 413; emits schema-versioned JSON containing the caller's own conversations/messages, workspaces, projects, assistants, prompts, memories, tags, API key metadata, file metadata and memberships. Password hashes and TOTP secrets are omitted. It is not a full binary-object export.
+- Analytics consent is explicit, persisted and revocable. Profile patch applies only fields supplied by the caller.
+- Password change verifies the current password, hashes the new password, increments token_version and revokes all active persisted sessions.
+- Self-delete verifies password, locks user row to serialize against uploads, performs DB-side attachment privatization, persists storage cleanup outbox and audit with account cascade in one transaction, then dispatches cleanup after commit. The outbox has no user FK so it survives account deletion.
+- Direct test-body evidence in "tests/test_profile.py": profile fields/partial update; analytics consent opt-in and revoke; wrong/current password; password change revokes access and refresh tokens and requires new login; self-delete password requirement, retention-before-outbox-before-dispatch order and account disappearance; export content/secret omission and record-limit rejection. "tests/test_account_security.py" covers brute-force lockout, email verification one-time token, password reset privacy and replay rejection.
+- Gaps: self-delete test monkeypatches retention helper and verifies orchestration order only; it does not test helper SQL behavior. No direct self-delete rollback-on-outbox/commit-failure test or export text-character boundary test was identified. These remain distinct from the admin-delete rollback test.
+
