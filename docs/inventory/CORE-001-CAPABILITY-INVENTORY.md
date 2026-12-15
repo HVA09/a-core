@@ -639,3 +639,27 @@ Source: "app/routers/users.py:47-467".
 - "services/api_versioning.py:8-14": currently only returns static developer API version metadata. No direct test file or consumer/compatibility matrix was identified; do not claim a versioned public API contract exists solely from this helper.
 - Remaining gaps: no direct test for prompt delimiter variants outside the current known marker grammar (the sanitizer explicitly does not claim complete prompt-injection defense); no version negotiation/deprecation compatibility tests; pricing fixture drift versus current provider pricing needs periodic validation.
 
+
+## Assistant CRUD, versioning and knowledge-file routes
+
+Source: "app/routers/assistants.py:34-558".
+
+- Assistant list/get/update/delete and public settings are owner-scoped by assistant ID + current user. Create/update serialize version snapshots under sorted shared-workspace locks before assistant/snapshot/link changes.
+- Create/update writes immutable AssistantVersion snapshots including knowledge file IDs and tool-policy snapshot; compare-current returns bounded unified diff; restore locks shared workspaces, assistant and snapshot, restores text/settings, and reattaches only still-owned personal files (no workspace/project attachment IDs).
+- Public link enable/rotate/disable is owner-only; rotation replaces high-entropy token and disable clears token. Analytics owner-scoped and clamps days to 1–90.
+- Knowledge files are strictly personal: _get_owned_personal_file requires current uploader and both workspace_id/project_id NULL; attach cap is 20; list/detach require assistant ownership.
+- Direct test-body evidence in "tests/test_assistants.py": CRUD and private owner scope; case-insensitive duplicate name; chat applies instructions; version history/restore/compare and version privacy; usage analytics and owner denial; shared-workspace-first snapshot locking; PostgreSQL retention lock filtering, snapshot creation serialization, restore-after-retention revalidation, and historical-only file reference lock.
+- Gaps: no explicit test for the 20-file limit, concurrent attach over limit, public-link brute-force/rate-limit, or deletion while a shared assistant conversation is actively generating. Personal-only knowledge-file restriction is source-enforced; tests should explicitly reject workspace/project files at the route boundary.
+
+### Correction — retention test coverage found in assistant tests
+
+A deeper pass through the remainder of "tests/test_assistants.py" found direct PostgreSQL retention tests that were not included in the earlier test-path search. This supersedes the earlier broad statement that no concurrent assistant-version snapshot write/restore test exists.
+
+Direct tests present:
+- "test_retention_locks_only_snapshots_referencing_target_files_on_postgres": direct call to _privatize_attachment_ids, proves unrelated snapshot rows are not locked and target snapshot file IDs/live links are scrubbed.
+- "test_retention_serializes_with_assistant_snapshot_creation_on_postgres": proves snapshot creation waits for retention's assistant lock and the new snapshot does not restore removed file IDs.
+- "test_restore_revalidates_snapshot_after_project_file_retention_on_postgres": invokes the actual restore route concurrently with retention; verifies scrubbed historical snapshot and restored version contain no file link.
+- "test_retention_locks_assistant_with_only_historical_file_reference_on_postgres": proves assistant lock is taken even where only historical snapshot references the file and no live AssistantFileLink exists.
+
+These tests are PostgreSQL-specific and skip on other dialects. They provide direct evidence for _privatize_attachment_ids and assistant snapshot create/restore serialization. They do not directly cover the full top-level wrappers privatize_project_attachments and privatize_account_workspace_attachments, account/workspace cascade side effects, or upload-versus-retention races. The account deletion orchestration tests still monkeypatch the account wrapper; do not generalize the assistant-specific PostgreSQL tests to those wrapper paths.
+
