@@ -438,3 +438,56 @@ Source: "app/routers/shared_conversations.py:38-365".
 4. Workspace share detail and public share source projection are bounded/redacted by separate code paths; their respective test cases exist, but no single test asserts parity across both projections.
 5. Router registration is confirmed for both workspace sharing and comment routers in the pinned main.py; this is source registration evidence, not runtime deployment evidence.
 
+
+## Additional API, webhook, OAuth, workspace-membership and assistant-share review
+
+Source pin: A chat "68bd6b9e380bb1d963650da29583b00c8ee0e2e6". Source and test bodies inspected; no tests were executed.
+
+### API keys and developer chat — "app/routers/api_keys.py:45-424"
+
+- Key creation generates a high-entropy secret, stores only SHA-256 hash and visible prefix, and returns plaintext secret only in creation response. List/revoke/usage endpoints are filtered by current user and key ID. Revoke timestamps the key and emits best-effort webhook event.
+- Developer chat resolves key hash, rejects missing/invalid/revoked/expired key and inactive user, periodically updates last-used timestamp, enforces per-key daily quota and account/workspace limits, releases DB connection before provider I/O, then persists user/assistant messages and usage log.
+- Direct test-body evidence in "tests/test_api_keys.py": create/list/revoke and secret omission from list; API-key chat/provider dispatch and DB release order; rate-limit headers and 429 quota denial; invalid/revoked/expired keys; past-expiry creation validation; owner-scoped usage.
+- Gaps: no direct concurrency test for simultaneous quota consumption or revoke while a provider request is in flight; no explicit API-key secret-rotation operation (revocation + replacement is the available lifecycle).
+
+### Webhooks — "app/routers/webhooks.py:32-177" and delivery service
+
+- Endpoint CRUD and delivery history are owner-scoped by endpoint ID + user ID. URL is validated before storage; generated secret is encrypted at rest and returned only at creation/rotation. Test endpoint queues a delivery only for active endpoints.
+- Direct tests in "tests/test_webhooks.py": creation-only secret disclosure and rotation; owner isolation; test-delivery queue; HMAC-SHA256 signature; encrypted-secret round trip; private-address rejection; pinned DNS request, mixed public/private DNS rejection and malformed DNS rejection; outbox due/stale-send recovery and duplicate-send fencing.
+- This demonstrates SSRF-aware webhook destination handling and signed delivery in test doubles. It does not prove a live third-party webhook endpoint was contacted during this review.
+- Gaps: no direct end-to-end route test for delivery retries exhausting to terminal/dead-letter across all provider response classes; DNS rebinding and peer pinning are covered in unit-level tests, not a live network test.
+
+### OAuth connections — "app/routers/oauth.py:28-164" and OAuth service
+
+- Provider list exposes only configured providers. Start validates provider configuration before creating a state row. Callback requires authenticated current user, bounded state/code inputs and delegates PKCE/state validation to service. Connections list/refresh/delete are scoped to current user. OAuth credentials are encrypted at rest by service.
+- Direct tests in "tests/test_oauth.py": missing provider credentials rejected; PKCE S256/state creation; encrypted secret round trip; mocked code exchange and identity persistence; state replay rejected; refresh token rotation; connection owner isolation; configured-provider filtering.
+- Tests mock the provider HTTP client; they do not prove real provider registration, production redirect correctness or live OAuth integration.
+- Gap: no explicit concurrent callback/state-consumption race test or provider refresh-token reuse/replay test was identified.
+
+### Workspace membership/invitations — "app/routers/workspace_members.py:34-380"
+
+- Member listing requires members.read. Invitation creation requires members.invite, constrains admin invitation to actors with members.manage, requires an existing target account, rejects self/duplicate/pending invitation, stores only token hash and sets seven-day expiry; email/notification side effects follow persistence.
+- Invitation list/revoke requires manager permission; role changes scope member ID to workspace and cannot alter owner; removal takes workspace lock, revalidates manager and target, revokes project grants, then deletes membership. Acceptance checks token hash, accepted/revoked/expiry state and binds invitation to the invited user; it removes stale project grants before creating membership.
+- Direct tests in "tests/test_workspace_members.py": invite/accept/role-change/remove; invitation bound to invited account; duplicate pending invitation; custom role member permissions; removed project grants do not return after reinvite.
+- Gaps: no direct test was identified for invitation expiry/revocation acceptance (the route implements 410/404); invite email failure after invitation commit and notification failure semantics need explicit coverage; concurrent accept/revoke and member-removal races beyond grant creation need dedicated tests.
+
+### Workspace RBAC — "app/routers/workspace_rbac.py:50-357"
+
+- All operations resolve membership by workspace/user. Read catalog/roles requires workspace.read; create/update/delete/assign require rbac.manage. Permission names are validated, role grants cannot exceed actor's delegable permissions, role IDs are scoped to workspace, system roles cannot be changed/deleted, and assigned roles cannot be deleted. Role assignment rejects owner targets.
+- Direct tests in "tests/test_workspace_rbac_permissions.py" cover deny-then-allow custom settings, rename, billing usage and CSV export, daily limits/monthly budget; "tests/test_workspace_members.py:test_enterprise_rbac_custom_role_controls_member_operations" covers scoped role assignment and privilege-escalation denial.
+- Gaps: no complete endpoint matrix was identified for invalid permission names, system-role update/delete denial, deletion of assigned role, cross-workspace role-ID substitution, or concurrent permission revocation during a protected operation. Those paths are implemented checks but not all are independently proven by the cited tests.
+
+### Workspace settings/usage/audit — "app/routers/workspaces.py:36-534"
+
+- Workspace list is membership-scoped; creation locks the user row to serialize with account deletion and creates owner membership in the same transaction. Rename/model/limit/budget require workspace.settings; model must be in configured allowlist. Usage, CSV and audit-log reads are permission-gated (billing.manage or audit.read as applicable); queries are workspace-scoped.
+- Direct tests in "tests/test_workspace_rbac_permissions.py" verify deny/allow for settings, budget/limit and usage/CSV permissions. "tests/test_workspaces.py" covers workspace lifecycle and isolation; "tests/test_workspace_audit.py" covers workspace audit access.
+- Gap: no explicit concurrent workspace-create versus account-delete regression was identified; export/usage query bound and audit pagination edge cases need further inspection.
+
+### Assistant workspace shares and public assistant links
+
+- "app/routers/assistant_workspace_shares.py:20-213": list requires membership; create/delete require assistant owner, lock workspace then reload/lock assistant and revalidate membership/ownership; duplicate share returns 409; unshare requires owner and existing share. This shares an assistant reference, not ownership or edit rights.
+- Tests "test_assistant_workspace_shares.py" cover list/share/unshare, shared assistant use, nonmember denial, non-owner unshare denial, and stale assistant deletion while waiting for workspace lock; "test_assistant_workspace_shares_access.py" covers external-user denial and owner unshare.
+- "app/routers/public_assistants.py:22-112": public lookup requires enabled token; public response omits instructions/knowledge files; authenticated duplicate creates a private clone and first version, with a unique owner-scoped name.
+- Tests "test_public_assistants.py" cover enable/read without instructions, token rotation invalidating old token, disable invalidating token, authenticated clone and unauthenticated clone denial.
+- Gaps: no explicit concurrent share/unshare duplicate race test; no direct test was identified for public-token brute-force/rate limiting or clone behavior after concurrent token rotation.
+
