@@ -395,3 +395,46 @@ Shared helpers in `ai-backend/app/routers/projects.py:56-141`:
 7. Workspace conversation sharing/comment routers are separately registered and have test modules, but still need body-level route-to-test review. Do not close this gap based on test filenames.
 8. No A chat tests, integration environment, provider calls, preview build service, storage service or deployment were executed during this inventory. All evidence is static source/test-body inspection.
 
+
+## Shared-conversation routes and comments — endpoint/test body review
+
+The earlier section marked these modules pending; this section completes their source/test-body inspection at the same pinned A chat commit.
+
+### Workspace-scoped conversation sharing
+
+Sources: "app/routers/workspace_conversation_shares.py:27-85, 86-209, 210-353"; both workspace-share and comment routers are explicitly registered in "app/main.py:180-214".
+
+- Source projection (27-50) allowlists bounded IDs/filename/title/snippet/chunk only; explicitly excludes file IDs, storage keys, provider metadata and source URLs.
+- Message projection (52-85) returns newest bounded message window, preserves chronological order in output, caps per-message and aggregate content, and marks truncation.
+- Owner lookup (86-113) requires current user ID and non-deleted conversation; workspace membership lookup requires the exact workspace/user pair.
+- Read/create/unshare (115-209): owner-only management of a conversation's workspace share; sharing requires the conversation be attached to a workspace and the owner still be a member; duplicate share returns 409; unshare deletes only the owned conversation's share.
+- Workspace list/detail (210-353): requires current membership; lists only active shared conversations for that workspace, capped at 100; detail requires matching workspace+conversation share and non-deleted conversation; duplicate requires membership and a currently shared row, then creates a new owner-scoped copy without carrying folder/project/assistant/model associations.
+- Test-body evidence: "test_workspace_conversation_sharing.py:test_owner_can_share_and_member_can_read_workspace_conversation" (member can read after share); "test_non_member_cannot_read_shared_workspace_conversation"; "test_owner_can_unshare_workspace_conversation"; "test_member_can_duplicate_shared_workspace_conversation" (copy omits original project/folder/assistant/model); "test_non_member_cannot_duplicate_shared_workspace_conversation"; "test_workspace_shared_detail_bounds_messages_and_source_metadata" (100-message and 100k aggregate bounds, source metadata redaction).
+
+### Workspace conversation comments
+
+Source: "app/routers/workspace_conversation_comments.py:24-250".
+
+- _get_shared_conversation first requires workspace membership, then exact workspace share and non-deleted conversation; comment IDs are scoped to that conversation.
+- List/create require current membership and active share. A message-targeted comment must point to a message in the same conversation; creation commits before notification fanout to other workspace members.
+- Update/delete allow the comment author or workspace owner/admin; other members receive 403. The comment row must belong to the addressed conversation.
+- Test-body evidence: "test_workspace_conversation_comments.py:test_member_can_list_and_create_comment" checks notification fanout; "test_comment_can_target_message_and_validate_scope" checks same-conversation message constraint and 404 for foreign/nonexistent message; "test_comment_author_can_update_and_delete"; "test_other_member_cannot_edit_comment_but_workspace_admin_can_delete"; "test_non_member_cannot_use_comments".
+
+### Public token-based conversation shares
+
+Source: "app/routers/shared_conversations.py:38-365".
+
+- Management routes require the conversation owner; token is generated randomly and only SHA-256 hash is stored. Optional password is hashed; expiry can be set; owner can list/revoke shares.
+- Public access hashes supplied token, rejects missing/oversized/unknown tokens and trashed conversations, returns 410 for expiry. Password-protected shares require the password endpoint and use per-token+IP rate limiting; in production, rate-limit backend unavailability fails closed with 503.
+- Public serializer bounds message count, per-message/aggregate content, and projects source metadata to a safe allowlist; access counters update transactionally.
+- Test-body evidence: "test_shared_conversations.py:test_list_and_revoke_conversation_shares", "test_other_user_cannot_list_or_revoke_shares", "test_expired_share_is_marked_expired_in_management_list", "test_trashed_conversation_share_is_not_accessible"; "test_shared_conversation_bounds.py:test_public_share_bounds_history_and_projects_source_metadata" and "test_public_share_caps_aggregate_and_per_message_content".
+- Direct tests for password-protected access success/failure, rate-limit enforcement/fail-closed behavior and concurrent revoke-versus-read were not found in the inspected test modules; keep these as test gaps.
+
+### Remaining share/comment-specific gaps
+
+1. Workspace share create/unshare concurrency (duplicate simultaneous share creation, membership revocation while a request is in flight) has no dedicated race test identified.
+2. Workspace comment create commits the comment before notification fanout; no explicit test was identified for notification failure after comment commit or partial fanout semantics.
+3. Public share password-protected access and rate-limit boundary/fail-closed behavior lack direct tests in the inspected set.
+4. Workspace share detail and public share source projection are bounded/redacted by separate code paths; their respective test cases exist, but no single test asserts parity across both projections.
+5. Router registration is confirmed for both workspace sharing and comment routers in the pinned main.py; this is source registration evidence, not runtime deployment evidence.
+
