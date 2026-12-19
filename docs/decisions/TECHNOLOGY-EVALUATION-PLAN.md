@@ -298,3 +298,26 @@ The cross-runtime full benchmark used a shared GitHub-hosted runner and syntheti
 5. Require exact-head tests, CodeQL, review of monitor/bot instructions and review threads, and explicit owner approval before merging any future PR.
 
 No production integration, paid resource, provider credential, or product-side change is authorized by this status snapshot.
+
+## 14. Current status after CORE-001 inventory merge — 2026-12-20
+
+This section supersedes the repository-state and gate statements in Section 13 where they conflict. It records the A Core repository state only; it does not amend the governance task register or any product repository.
+
+### 14.1 CORE-001 inventory deliverable
+
+- PR [#15](https://github.com/HVA09/a-core/pull/15) is merged into `main` using squash merge at `2c3a779cb58ea4bf045f3e22b22c07283e07b20c`.
+- The PR changed only `docs/inventory/CORE-001-CAPABILITY-INVENTORY.md` (1,008 additions, no deletions). The inventory assigns explicit dispositions to all 28 router modules and 47 service implementation modules in the pinned A chat source snapshot, maps inspected test evidence, and classifies remaining gaps as A chat product/test gaps, A Core evidence/implementation gates, or external owner/security decisions.
+- The formal GitHub review was APPROVED on the exact PR head `3d8586736b97f6dae3297d7c2618ea26c35a922f`. Pre-merge CodeQL run [49606099328](https://github.com/HVA09/a-core/actions/runs/49606099328) succeeded for Python and JavaScript/TypeScript analysis and SARIF preservation; its SARIF payloads were not independently inspected, so no finding count is asserted.
+- The post-merge CodeQL run [50548237526](https://github.com/HVA09/a-core/actions/runs/50548237526) was still in progress at the time this status was prepared; do not treat it as a pass until GitHub reports completion.
+- This is completion of the A Core inventory artifact for the pinned snapshot, not proof that A chat tests passed, product gaps were fixed, external owner decisions were received, or governance CORE-001 is closed. No A chat tests or live/model evaluations were executed; A chat and governance remain read-only.
+
+### 14.2 Governance dependency and CORE-002 disposition
+
+- The current governance `docs/TASK_REGISTER.md` records CORE-001 as **In Progress** and CORE-002 as **Proposed**. CORE-001's register entry requires coverage of active A chat routes/services, tests, and evaluations before governance closure. A Core's PR #15 documents the source/test evidence and gaps but cannot close A chat-owned work or change the governance register.
+- CORE-002 remains **deferred**. The task is to identify an open-weight model/runtime and resource requirements, but it depends on CORE-001 plus approved privacy, cost, and hardware requirements. The implementation roadmap also requires representative workloads and decision-grade comparative measurements.
+- Existing full synthetic cross-runtime measurements used a shared GitHub-hosted runner and explicitly report `decisionGrade: false`; they are directional only and do not select TypeScript, Python, a model, or an operating profile.
+- No model, runtime, provider, database, vector store, hosting platform, production integration, provider credential, paid resource, or deployment is approved by this status update.
+
+### 14.3 Next admissible gate
+
+Resume CORE-002 decision work only after the governance owner closes CORE-001 with evidence for the remaining product-owned tests/evaluations and approves representative workload, privacy, cost, and hardware requirements. Then run comparable, repeatable measurements under an approved environment and record the decision in a superseding ADR. Until then, preserve the existing mock-only Gateway foundations and do not expand runtime or provider scope.
