@@ -22,12 +22,14 @@ Exit: repository controls are verified and the architecture baseline is accepted
 - [x] Initial language-neutral Gateway contracts and error conventions documented.
 - [x] Mock-only TypeScript and Python Gateway foundations integrated into `main`.
 - [x] Cross-runtime synthetic benchmark protocol and coordinator integrated.
-- [ ] Complete CORE-001 source-backed inventory of active product capabilities, ownership, tests, and gaps.
+- [x] Complete the A Core source-backed inventory of active product capabilities, ownership, test evidence, and gaps for the pinned A chat snapshot (PR #15 merged; this does not close the governance CORE-001 row).
 - [ ] Establish representative workload and operational requirements from approved use cases.
 - [ ] Obtain decision-grade comparative measurements under controlled, comparable conditions.
 - [ ] Record an approved runtime decision in a superseding ADR.
 
 Exit: approved runtime choice backed by requirements, security acceptance, repeatable measurements, and an ADR. Current shared-runner synthetic benchmark results are explicitly non-decision-grade and do not satisfy this gate.
+
+CORE-001 inventory boundary (2026-12-20): PR #15 merged at `2c3a779cb58ea4bf045f3e22b22c07283e07b20c` and completes the A Core source-inventory/scope-disposition deliverable for the pinned A chat source snapshot. It does not close the governance task-register row: the register remains In Progress, A chat-owned product/test gaps and live evaluation evidence remain open, and no A chat tests or live/model evaluations were executed by A Core. A chat and the governance repository remain read-only. CORE-002 remains Proposed/deferred; do not select a model or runtime until CORE-001 is closed through its owner-controlled process, representative workload and operational requirements are approved, and decision-grade comparative measurements exist.
 
 ## Phase 2 — Gateway foundation
 
