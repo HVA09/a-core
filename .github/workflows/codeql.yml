@@ -19,6 +19,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +64,7 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           output: ${{ runner.temp }}/codeql-results
-          upload: never
+          upload: always
 
       - name: Preserve SARIF report
         if: steps.detect.outputs.has_sources == 'true'
