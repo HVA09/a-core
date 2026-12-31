@@ -56,7 +56,7 @@ The current PoC error-code set is `INVALID_REQUEST`, `POLICY_DENIED`, `TIMEOUT`,
 
 This is a parity baseline for the two mock implementations, not the final external API schema. In particular:
 - The future response envelope described above (`status`, `result`, structured error details, provider metadata, and warnings) is not yet implemented by either PoC.
-- Both runtimes provide strict camelCase JSON encode/decode helpers and reject unsupported versions, unknown/missing fields, invalid numeric values, and malformed JSON. Optional constraints are normalized to the documented defaults when the constraints object is present; an omitted constraints object remains omitted.
+- Both runtimes provide strict camelCase JSON encode/decode helpers and reject unsupported versions, unknown/missing fields, invalid numeric values (including non-standard JSON numeric constants such as NaN and Infinity), and malformed JSON. Optional constraints are normalized to the documented defaults when the constraints object is present; an omitted constraints object remains omitted.
 - Provider adapter method signatures are runtime-specific (TypeScript receives an `AbortSignal`; Python uses an async coroutine and task cancellation). They are not wire-contract fields.
 - Caller/grant objects are trusted in-process PoC inputs. Neither implementation currently verifies network workload identity or cryptographic grant signatures.
 
