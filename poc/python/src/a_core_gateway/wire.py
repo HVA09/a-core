@@ -166,6 +166,10 @@ def response_from_dict(value: object) -> Response:
     )
 
 
+def _reject_nonstandard_constant(value: str) -> None:
+    raise ValueError(f"Non-standard JSON numeric constant: {value}")
+
+
 def request_to_json(request: Request) -> str:
     try:
         return json.dumps(request_to_dict(request), separators=(",", ":"), allow_nan=False)
@@ -175,8 +179,8 @@ def request_to_json(request: Request) -> str:
 
 def request_from_json(value: str) -> Request:
     try:
-        decoded = json.loads(value)
-    except (TypeError, json.JSONDecodeError) as error:
+        decoded = json.loads(value, parse_constant=_reject_nonstandard_constant)
+    except (TypeError, ValueError) as error:
         raise GatewayError("INVALID_REQUEST", "Request JSON is malformed") from error
     return request_from_dict(decoded)
 
