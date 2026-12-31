@@ -12,7 +12,9 @@ from a_core_gateway import (
     MockProvider,
     StaticModelCatalog,
     request_from_dict,
+    request_from_json,
     response_from_dict,
+    response_from_json,
     response_to_dict,
 )
 
@@ -71,6 +73,22 @@ class SharedContractFixtureTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GatewayError) as caught:
                     response_from_dict(mutate(FIXTURES["valid_response"], case))
                 self.assertEqual(caught.exception.code, case["expected_error"])
+
+    def test_request_json_rejects_nonstandard_numeric_constants(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant):
+                candidate = copy.deepcopy(FIXTURES["valid_request"])
+                candidate["grant"]["expiresAt"] = float(constant.replace("Infinity", "inf"))
+                with self.assertRaises(GatewayError):
+                    request_from_json(json.dumps(candidate))
+
+    def test_response_json_rejects_nonstandard_numeric_constants(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant):
+                candidate = copy.deepcopy(FIXTURES["valid_response"])
+                candidate["usage"]["outputCharacters"] = float(constant.replace("Infinity", "inf"))
+                with self.assertRaises(GatewayError):
+                    response_from_json(json.dumps(candidate))
 
 
 if __name__ == "__main__":
