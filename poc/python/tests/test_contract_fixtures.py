@@ -13,8 +13,10 @@ from a_core_gateway import (
     StaticModelCatalog,
     request_from_dict,
     request_from_json,
+    request_to_json,
     response_from_dict,
     response_from_json,
+    response_to_json,
     response_to_dict,
 )
 
@@ -73,6 +75,24 @@ class SharedContractFixtureTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GatewayError) as caught:
                     response_from_dict(mutate(FIXTURES["valid_response"], case))
                 self.assertEqual(caught.exception.code, case["expected_error"])
+
+    def test_valid_request_and_response_json_round_trip(self):
+        request = request_from_dict(FIXTURES["valid_request"])
+        response = response_from_dict(FIXTURES["valid_response"])
+        self.assertEqual(json.loads(request_to_json(request)), FIXTURES["valid_request"])
+        self.assertEqual(json.loads(response_to_json(response)), FIXTURES["valid_response"])
+        self.assertEqual(request_from_json(request_to_json(request)), request)
+        self.assertEqual(response_from_json(response_to_json(response)), response)
+
+    def test_request_and_response_json_decoders_reject_malformed_json_and_non_object_roots(self):
+        for value in ("{", "null", "[]", "true"):
+            with self.subTest(request_value=value):
+                with self.assertRaises(GatewayError):
+                    request_from_json(value)
+        for value in ("{", "null", "[]", "false"):
+            with self.subTest(response_value=value):
+                with self.assertRaises(GatewayError):
+                    response_from_json(value)
 
     def test_request_json_rejects_nonstandard_numeric_constants(self):
         for constant in ("NaN", "Infinity", "-Infinity"):
