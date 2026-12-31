@@ -53,7 +53,7 @@ def _integer(value: object, field: str, minimum: int) -> int:
 
 
 def _string_array(value: object, field: str) -> tuple[str, ...]:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
         raise GatewayError("INVALID_REQUEST", f"{field} must be an array of strings")
     return tuple(value)
 
