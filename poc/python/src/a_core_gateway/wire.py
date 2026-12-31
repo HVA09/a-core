@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 from typing import Any
 
 from .contracts import (
@@ -194,7 +193,7 @@ def response_to_json(response: Response) -> str:
 
 def response_from_json(value: str) -> Response:
     try:
-        decoded = json.loads(value)
-    except (TypeError, json.JSONDecodeError) as error:
+        decoded = json.loads(value, parse_constant=_reject_nonstandard_constant)
+    except (TypeError, ValueError) as error:
         raise GatewayError("INVALID_REQUEST", "Response JSON is malformed") from error
     return response_from_dict(decoded)
