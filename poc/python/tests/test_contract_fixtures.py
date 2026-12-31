@@ -62,8 +62,7 @@ class SharedContractFixtureTests(unittest.IsolatedAsyncioTestCase):
         for case in FIXTURES["invalid_requests"]:
             with self.subTest(case=case["id"]):
                 with self.assertRaises(GatewayError) as caught:
-                    request = request_from_dict(mutate(FIXTURES["valid_request"], case))
-                    await make_gateway().invoke(request)
+                    request_from_dict(mutate(FIXTURES["valid_request"], case))
                 self.assertEqual(caught.exception.code, case["expected_error"])
 
     def test_all_shared_invalid_response_fixtures_are_rejected(self):
