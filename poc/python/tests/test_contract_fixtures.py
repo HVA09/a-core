@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+from dataclasses import replace
 import unittest
 from pathlib import Path
 
@@ -93,6 +94,40 @@ class SharedContractFixtureTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(response_value=value):
                 with self.assertRaises(GatewayError):
                     response_from_json(value)
+
+    def test_request_json_codec_preserves_omitted_constraints_and_normalizes_partial_constraints(self):
+        candidate = copy.deepcopy(FIXTURES["valid_request"])
+        candidate.pop("constraints")
+        decoded = request_from_json(json.dumps(candidate))
+        self.assertIsNone(decoded.constraints)
+        self.assertNotIn("constraints", json.loads(request_to_json(decoded)))
+
+        candidate["constraints"] = {"timeoutMs": 250}
+        decoded = request_from_json(json.dumps(candidate))
+        self.assertEqual(decoded.constraints.timeout_ms, 250)
+        self.assertEqual(decoded.constraints.max_retries, 0)
+
+        candidate["constraints"] = {}
+        decoded = request_from_json(json.dumps(candidate))
+        self.assertEqual(decoded.constraints.timeout_ms, 1000)
+        self.assertEqual(decoded.constraints.max_retries, 0)
+
+    def test_wire_json_encoders_reject_values_outside_the_contract(self):
+        request = request_from_dict(FIXTURES["valid_request"])
+        invalid_request = replace(
+            request,
+            grant=replace(request.grant, expires_at=float("nan")),
+        )
+        with self.assertRaises(GatewayError):
+            request_to_json(invalid_request)
+
+        response = response_from_dict(FIXTURES["valid_response"])
+        invalid_response = replace(
+            response,
+            usage=replace(response.usage, output_characters=-1),
+        )
+        with self.assertRaises(GatewayError):
+            response_to_json(invalid_response)
 
     def test_request_json_rejects_nonstandard_numeric_constants(self):
         for constant in ("NaN", "Infinity", "-Infinity"):
