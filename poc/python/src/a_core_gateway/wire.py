@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 from typing import Any
 
 from .contracts import (
@@ -53,7 +52,7 @@ def _integer(value: object, field: str, minimum: int) -> int:
 
 
 def _string_array(value: object, field: str) -> tuple[str, ...]:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
         raise GatewayError("INVALID_REQUEST", f"{field} must be an array of strings")
     return tuple(value)
 
@@ -166,6 +165,10 @@ def response_from_dict(value: object) -> Response:
     )
 
 
+def _reject_nonstandard_constant(value: str) -> None:
+    raise ValueError(f"Non-standard JSON numeric constant: {value}")
+
+
 def request_to_json(request: Request) -> str:
     try:
         return json.dumps(request_to_dict(request), separators=(",", ":"), allow_nan=False)
@@ -175,8 +178,8 @@ def request_to_json(request: Request) -> str:
 
 def request_from_json(value: str) -> Request:
     try:
-        decoded = json.loads(value)
-    except (TypeError, json.JSONDecodeError) as error:
+        decoded = json.loads(value, parse_constant=_reject_nonstandard_constant)
+    except (TypeError, ValueError) as error:
         raise GatewayError("INVALID_REQUEST", "Request JSON is malformed") from error
     return request_from_dict(decoded)
 
@@ -190,7 +193,7 @@ def response_to_json(response: Response) -> str:
 
 def response_from_json(value: str) -> Response:
     try:
-        decoded = json.loads(value)
-    except (TypeError, json.JSONDecodeError) as error:
+        decoded = json.loads(value, parse_constant=_reject_nonstandard_constant)
+    except (TypeError, ValueError) as error:
         raise GatewayError("INVALID_REQUEST", "Response JSON is malformed") from error
     return response_from_dict(decoded)

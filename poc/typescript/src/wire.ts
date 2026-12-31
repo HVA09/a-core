@@ -52,7 +52,7 @@ function safeInteger(value: unknown, field: string, minimum: number): number {
 }
 
 function stringArray(value: unknown, field: string): string[] {
-  if (!Array.isArray(value) || !value.every(item => typeof item === "string")) {
+  if (!Array.isArray(value) || !value.every(item => typeof item === "string" && item.length > 0)) {
     throw new GatewayError("INVALID_REQUEST", `${field} must be an array of strings`);
   }
   return [...value];

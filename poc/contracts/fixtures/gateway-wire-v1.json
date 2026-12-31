@@ -183,6 +183,30 @@
       ],
       "value": true,
       "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "empty-grant-capability-entry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "capabilities"
+      ],
+      "value": [
+        ""
+      ],
+      "expected_error": "INVALID_REQUEST"
+    },
+    {
+      "id": "empty-grant-allowed-model-entry",
+      "mutate": "nested-set",
+      "path": [
+        "grant",
+        "allowedModels"
+      ],
+      "value": [
+        ""
+      ],
+      "expected_error": "INVALID_REQUEST"
     }
   ],
   "invalid_responses": [
