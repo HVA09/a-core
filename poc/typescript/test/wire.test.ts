@@ -97,6 +97,17 @@ test("response decoder rejects malformed JSON and non-object roots", () => {
   }
 });
 
+test("request and response JSON decoders reject non-standard numeric constants", () => {
+  for (const constant of ["NaN", "Infinity", "-Infinity"]) {
+    const requestJson = JSON.stringify(fixtures.valid_request)
+      .replace('"expiresAt":4102444800000', `"expiresAt":${constant}`);
+    const responseJson = JSON.stringify(fixtures.valid_response)
+      .replace('"outputCharacters":7', `"outputCharacters":${constant}`);
+    assert.throws(() => requestFromJson(requestJson), GatewayError);
+    assert.throws(() => responseFromJson(responseJson), GatewayError);
+  }
+});
+
 test("request decoder rejects boolean, fractional, unsafe, and non-finite numeric values", () => {
   for (const value of [true, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const candidate = structuredClone(fixtures.valid_request) as unknown as Record<string, unknown>;
